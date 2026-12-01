@@ -17,13 +17,6 @@ export const router = createBrowserRouter([
           return { Component: module.default };
         }
       },
-      {
-        path: "/lab",
-        lazy: async () => {
-          const module = await import("../pages/lab/LabPage");
-          return { Component: module.LabPage };
-        }
-      },
       { path: '*', element: <Navigate to="/" replace /> }
     ]
   }

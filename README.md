@@ -25,7 +25,6 @@ Open the local URL printed by Vite, then select **Create Pixel QR** or navigate 
 
 - `/` — landing page and QR gallery
 - `/create` — QR creation studio
-- `/lab` — rendering engine comparison and validation tools
 
 ## Scripts
 
@@ -37,6 +36,15 @@ Open the local URL printed by Vite, then select **Create Pixel QR** or navigate 
 | `npm run lint` | Run ESLint |
 | `npm run test` | Run the Vitest suite |
 | `npm run test:watch` | Run Vitest in watch mode |
+
+## Cloudflare Pages
+
+Build command: `npm run build`
+
+Build output directory: `dist`
+
+The `public/_redirects` file keeps client-side routes available when they are opened
+directly or refreshed.
 
 ## Tech stack
 
