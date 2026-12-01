@@ -35,8 +35,10 @@ const UNTESTED: CreateValidation = {
   attempts: 0,
 };
 
+const EMPTY_PREVIEW_PAYLOAD = resolvePayload('PIXEL QR PREVIEW', 10).payload;
+
 export function useCreateState() {
-  const [payload, setPayload] = useState('https://pixelqr.studio');
+  const [payload, setPayload] = useState('');
   // Pixel art needs a larger matrix to keep the subject readable; the boost
   // suffix is shown in the UI and the full boosted payload is validated.
   const [detailChoice, setDetailChoice] = useState<DetailChoice>(10);
@@ -72,10 +74,11 @@ export function useCreateState() {
     [payload, detailChoice],
   );
 
+  const previewPayload = effective.payload || EMPTY_PREVIEW_PAYLOAD;
   const qrMatrix: QrMatrix | null = useMemo(() => {
-    const outcome = encode(effective.payload, { ecLevel: 'H' });
+    const outcome = encode(previewPayload, { ecLevel: 'H' });
     return outcome.ok ? outcome.value.matrix : null;
-  }, [effective.payload]);
+  }, [previewPayload]);
 
   const buildAnalysis = useCallback((
     matrix: QrMatrix,
@@ -161,7 +164,7 @@ export function useCreateState() {
       const previewScale = Math.max(2, Math.floor(600 / (qrMatrix.size + 8)));
       const result = generateQr({
         matrix: qrMatrix,
-        payload: effective.payload,
+        payload: previewPayload,
         mode: generationMode,
         analysis,
         pixelArt,
@@ -191,7 +194,7 @@ export function useCreateState() {
     }, 220);
 
     return () => clearTimeout(timer);
-  }, [qrMatrix, effective.payload, generationMode, buildAnalysis, buildPixelArt, buildPixelArtSource, pixelPreset, viewMode]);
+  }, [qrMatrix, previewPayload, generationMode, buildAnalysis, buildPixelArt, buildPixelArtSource, pixelPreset, viewMode]);
 
   const applySubjectSuggestion = useCallback((image: CanvasImageSource, width: number, height: number) => {
     const probe = analyzeImage(
@@ -251,7 +254,7 @@ export function useCreateState() {
   }, [sourceImage, sourceDimensions, applySubjectSuggestion]);
 
   const handleDownloadPNG = useCallback(async () => {
-    if (!sourceImage || !sourceDimensions || !qrMatrix || isExporting) return;
+    if (!sourceImage || !sourceDimensions || !effective.payload || !qrMatrix || isExporting) return;
     setIsExporting(true);
 
     try {

@@ -12,6 +12,7 @@ interface BottomActionBarProps {
   scale: ScaleMultiplier;
   onChangeScale: (s: ScaleMultiplier) => void;
   hasImage: boolean;
+  hasContent: boolean;
   isExporting: boolean;
   onDownload: () => void;
 }
@@ -32,6 +33,7 @@ export const BottomActionBar: React.FC<BottomActionBarProps> = ({
   scale,
   onChangeScale,
   hasImage,
+  hasContent,
   isExporting,
   onDownload,
 }) => {
@@ -118,16 +120,20 @@ export const BottomActionBar: React.FC<BottomActionBarProps> = ({
       {/* Right: Export / Download PNG Button */}
       <div className="flex flex-col sm:flex-row items-end sm:items-center gap-2 w-full md:w-auto justify-end">
         <span className="text-[10px] font-mono uppercase text-[#78716C]">
-          {hasImage ? 'FULL MATRIX READY TO EXPORT' : 'UPLOAD IMAGE TO UNLOCK DOWNLOAD'}
+          {hasImage && hasContent
+            ? 'FULL MATRIX READY TO EXPORT'
+            : !hasImage
+              ? 'UPLOAD IMAGE TO UNLOCK DOWNLOAD'
+              : 'ENTER CONTENT TO UNLOCK DOWNLOAD'}
         </span>
 
         <PixelButton
           type="button"
-          disabled={!hasImage || isExporting}
+          disabled={!hasImage || !hasContent || isExporting}
           onClick={onDownload}
           popupMsg="EXPORTING PNG"
           className={`w-full md:w-auto font-mono text-xs font-bold px-6 py-2.5 border-[3px] flex items-center justify-center gap-2 transition-all ${
-            hasImage
+            hasImage && hasContent
               ? 'bg-[#B7C49B] hover:bg-[#c6d4ab] text-[#1E1E1E] border-[#1E1E1E] shadow-[4px_4px_0px_#1E1E1E] cursor-pointer'
               : 'bg-[#E5E5E5] text-[#78716C] border-[#1E1E1E] opacity-60 cursor-not-allowed shadow-none'
           }`}
@@ -137,7 +143,7 @@ export const BottomActionBar: React.FC<BottomActionBarProps> = ({
               <span className="w-3.5 h-3.5 border-2 border-[#1E1E1E] border-t-transparent animate-spin inline-block" />
               <span>EXPORTING PIXELS...</span>
             </>
-          ) : hasImage ? (
+          ) : hasImage && hasContent ? (
             <>
               <IconDownload className="w-4 h-4" />
               <span>DOWNLOAD PNG</span>
@@ -145,7 +151,7 @@ export const BottomActionBar: React.FC<BottomActionBarProps> = ({
           ) : (
             <>
               <IconLock className="w-4 h-4" />
-              <span>IMAGE REQUIRED TO EXPORT</span>
+              <span>{hasImage ? 'CONTENT REQUIRED TO EXPORT' : 'IMAGE REQUIRED TO EXPORT'}</span>
             </>
           )}
         </PixelButton>

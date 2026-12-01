@@ -13,7 +13,8 @@ export const MobilePreviewStage: React.FC<MobilePreviewStageProps> = ({
   matrixSize,
   onDropzoneClick,
 }) => {
-  const { previewCanvasRef, mode, hasImage } = state;
+  const { previewCanvasRef, mode, hasImage, payload } = state;
+  const hasContent = payload.trim().length > 0;
 
   return (
     <section className="w-full">
@@ -70,7 +71,7 @@ export const MobilePreviewStage: React.FC<MobilePreviewStageProps> = ({
             className="pixel-canvas w-full h-full block"
           />
 
-          {!hasImage && (
+          {!hasImage && hasContent && (
             <div className="absolute inset-0 bg-[#FAF6EE]/20 flex flex-col items-center justify-center pointer-events-none p-3 text-center">
               <span className="bg-[#1E1E1E] text-white font-mono text-[10px] font-bold px-2 py-1 shadow-[2px_2px_0px_#1E1E1E]">
                 CLICK TO UPLOAD IMAGE

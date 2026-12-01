@@ -13,6 +13,7 @@ const MOBILE_SCALES: ScaleMultiplier[] = [1, 2, 4, 8];
 
 /** Sticky arcade footer from stitch_custom_design_system (2). */
 export const MobileActionBar: React.FC<MobileActionBarProps> = ({ state }) => {
+  const hasContent = Boolean(state.effectivePayload);
   const modeClass = (mode: ViewMode) =>
     `font-mono text-[10px] px-2 py-1 font-bold border-2 ${
       state.mode === mode
@@ -88,11 +89,11 @@ export const MobileActionBar: React.FC<MobileActionBarProps> = ({ state }) => {
 
       <PixelButton
         type="button"
-        disabled={!state.hasImage || state.isExporting}
+        disabled={!state.hasImage || !hasContent || state.isExporting}
         onClick={state.handleDownloadPNG}
         popupMsg="EXPORTING PNG"
         className={`w-full font-mono text-[10px] font-bold px-3 py-2 border-[3px] border-[#1E1E1E] flex items-center justify-center gap-2 transition-all ${
-          state.hasImage
+          state.hasImage && hasContent
             ? 'bg-[#B7C49B] hover:bg-[#c6d4ab] text-[#1E1E1E] shadow-[3px_3px_0px_#1E1E1E]'
             : 'bg-[#E5E5E5] text-[#78716C] shadow-none'
         }`}
@@ -102,7 +103,7 @@ export const MobileActionBar: React.FC<MobileActionBarProps> = ({ state }) => {
             <span className="w-3 h-3 border-2 border-[#1E1E1E] border-t-transparent animate-spin inline-block" />
             EXPORTING PIXELS...
           </>
-        ) : state.hasImage ? (
+        ) : state.hasImage && hasContent ? (
           <>
             <IconDownload className="w-3.5 h-3.5" />
             DOWNLOAD PNG
@@ -110,7 +111,7 @@ export const MobileActionBar: React.FC<MobileActionBarProps> = ({ state }) => {
         ) : (
           <>
             <IconLock className="w-3.5 h-3.5" />
-            DOWNLOAD PNG (UPLOAD IMAGE FIRST)
+            {state.hasImage ? 'DOWNLOAD PNG (ENTER CONTENT FIRST)' : 'DOWNLOAD PNG (UPLOAD IMAGE FIRST)'}
           </>
         )}
       </PixelButton>

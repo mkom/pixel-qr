@@ -8,6 +8,7 @@ interface CanvasStageProps {
   mode: ViewMode;
   matrixSize: number;
   hasImage: boolean;
+  hasContent: boolean;
   validation: CreateValidation;
   overlayStyle?: OverlayMode;
   pixelPreset?: PixelArtPreset;
@@ -19,6 +20,7 @@ export const CanvasStage: React.FC<CanvasStageProps> = ({
   mode,
   matrixSize,
   hasImage,
+  hasContent,
   validation,
   overlayStyle,
   pixelPreset,
@@ -26,9 +28,9 @@ export const CanvasStage: React.FC<CanvasStageProps> = ({
 }) => {
   // Determine validation status UI
   let statusColor = 'bg-[#F8D348]'; // yellow default
-  let statusText = 'TRUE PIXEL ART // AWAITING IMAGE';
+  let statusText = hasContent ? 'TRUE PIXEL ART // AWAITING IMAGE' : 'SAMPLE QR // ENTER CONTENT';
 
-  if (hasImage) {
+  if (hasImage && hasContent) {
     if (validation.status === 'checking') {
       statusColor = 'bg-[#9381FF]';
       statusText = 'IN-BROWSER VALIDATION IN PROGRESS...';
@@ -128,7 +130,7 @@ export const CanvasStage: React.FC<CanvasStageProps> = ({
               className="pixel-canvas w-full h-full block"
             />
 
-            {!hasImage && (
+            {!hasImage && hasContent && (
               <div className="absolute inset-0 bg-[#FAF6EE]/20 flex flex-col items-center justify-center pointer-events-none p-3 text-center">
                 <span className="bg-[#1E1E1E] text-white font-mono text-[10px] font-bold px-2 py-1 shadow-[2px_2px_0px_#1E1E1E]">
                   CLICK TO UPLOAD IMAGE

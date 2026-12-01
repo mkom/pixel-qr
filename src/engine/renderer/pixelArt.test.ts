@@ -222,6 +222,22 @@ describe('true pixel-art pipeline', () => {
     expect(result.validation.status).toBe('valid')
   })
 
+  it('keeps pixel-art visible in the preview when scan validation fails', () => {
+    const result = generateQr({
+      matrix,
+      payload: 'different payload',
+      mode: 'pixelart',
+      pixelArtSource: artByPreset.get('retro16'),
+      pixelArtPreset: 'retro16',
+      scale: 8,
+    })
+
+    expect(result.mode).toBe('pixelart')
+    expect(result.pixelPreset).toBe('retro16')
+    expect(result.validation.status).toBe('failed')
+    expect(result.fallbackUsed).toBe(false)
+  })
+
   it('validates the default v10 pixel-art export path', () => {
     const boosted = resolvePayload(PAYLOAD, 10)
     const enc10 = encode(boosted.payload, { ecLevel: 'H' })

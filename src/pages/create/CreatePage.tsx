@@ -90,6 +90,7 @@ export function CreatePage() {
               mode={mode}
               matrixSize={matrixSize}
               hasImage={hasImage}
+              hasContent={Boolean(effectivePayload)}
               validation={validation}
               overlayStyle={overlayStyle}
               pixelPreset={pixelPresetUsed}
@@ -110,6 +111,7 @@ export function CreatePage() {
           scale={scale}
           onChangeScale={setScale}
           hasImage={hasImage}
+          hasContent={Boolean(effectivePayload)}
           isExporting={isExporting}
           onDownload={handleDownloadPNG}
         />

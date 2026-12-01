@@ -168,6 +168,7 @@ export function generateQr(options: GenerateOptions): GenerationResult {
   const push = (candidate: Omit<Candidate, 'flipped'> & { flipped?: ReadonlySet<number> }) => {
     candidates.push({ ...candidate, flipped: candidate.flipped ?? new Set<number>() })
   }
+  let failedPixelPreview: { candidate: Candidate; validation: ValidationResult } | null = null
 
   if (hasArtwork && mode !== 'conventional') {
     if (mode === 'safe') {
@@ -275,10 +276,23 @@ export function generateQr(options: GenerateOptions): GenerationResult {
       chosen = { ...candidate, validation }
       break
     }
+    if (
+      mode === 'pixelart' &&
+      !options.validateFinal &&
+      !failedPixelPreview &&
+      validation.status === 'failed'
+    ) {
+      failedPixelPreview = { candidate, validation }
+    }
   }
 
   let fallbackUsed = false
-  if (!chosen) {
+  if (!chosen && failedPixelPreview) {
+    chosen = {
+      ...failedPixelPreview.candidate,
+      validation: failedPixelPreview.validation,
+    }
+  } else if (!chosen) {
     // An explicitly requested conventional QR is not a fallback.
     fallbackUsed = mode !== 'conventional'
     attempts++
