@@ -2,6 +2,8 @@
 
 Pixel QR turns a link or text payload and an image into a scannable pixel-art QR code. Image processing and QR generation happen locally in your browser; your files and payloads are not uploaded.
 
+**Public app:** [https://pixelqr.mzkom.my.id](https://pixelqr.mzkom.my.id)
+
 ## Features
 
 - Preview a QR code as pixel art while adjusting the source image.
