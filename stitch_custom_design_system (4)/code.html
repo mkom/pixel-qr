@@ -1,0 +1,693 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<meta content="web_standard" name="shell-type"/>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Space+Grotesk:wght@600;700&amp;family=Space+Mono:wght@400;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<style>
+    @layer base {
+      html, body {
+        margin: 0;
+        padding: 0;
+        height: 100%;
+        overflow: hidden;
+      }
+      body {
+        overscroll-behavior: none;
+      }
+    }
+    
+    /* 3D Cylindrical Stage Setup */
+    .cylinder-stage {
+      perspective: 1300px;
+      perspective-origin: 50% 50%;
+      transform-style: preserve-3d;
+    }
+    
+    .cylinder-track {
+      transform-style: preserve-3d;
+      will-change: transform;
+    }
+
+    .cylinder-item {
+      transform-style: preserve-3d;
+      backface-visibility: hidden;
+      -webkit-backface-visibility: hidden;
+      will-change: transform, opacity, filter;
+      transition: box-shadow 0.3s ease;
+    }
+
+    /* Grab cursor cue */
+    .drag-canvas {
+      cursor: grab;
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: pan-y;
+    }
+    .drag-canvas:active {
+      cursor: grabbing;
+    }
+
+    /* Tactile button bounce & active state */
+    .interactive-pixel-btn {
+      transition: transform 0.1s cubic-bezier(0.4, 0, 0.2, 1), background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+      will-change: transform;
+    }
+    .interactive-pixel-btn:active {
+      transform: scale(0.96);
+    }
+
+    /* Pixel particle burst keyframe */
+    @keyframes pixelBurst {
+      0% {
+        transform: translate3d(0, 0, 0) rotate(0deg) scale(1);
+        opacity: 1;
+      }
+      70% {
+        opacity: 0.9;
+      }
+      100% {
+        transform: translate3d(var(--tx), var(--ty), 0) rotate(var(--rot)) scale(var(--end-scale, 0.2));
+        opacity: 0;
+      }
+    }
+
+    .pixel-particle {
+      position: fixed;
+      pointer-events: none;
+      z-index: 9999;
+      image-rendering: pixelated;
+      will-change: transform, opacity;
+      animation: pixelBurst var(--duration, 700ms) cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+  </style>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          colors: {
+            "on-surface": "#e5e2e1",
+            "secondary-fixed-dim": "#c8c6c5",
+            "color-slider-fill": "#323630",
+            "on-error": "#690005",
+            "on-primary-fixed-variant": "#404b2b",
+            "on-secondary-fixed": "#1b1c1c",
+            "tertiary-container": "#d9b4cd",
+            "outline-variant": "#45483e",
+            "error": "#ffb4ab",
+            "inverse-surface": "#e5e2e1",
+            "on-tertiary-container": "#614459",
+            "primary-container": "#b7c49b",
+            "color-text-muted": "#777777",
+            "on-primary-container": "#465131",
+            "on-background": "#e5e2e1",
+            "on-tertiary-fixed": "#2b1326",
+            "surface-bright": "#393939",
+            "on-surface-variant": "#c6c7bb",
+            "surface-variant": "#353534",
+            "on-primary": "#2a3416",
+            "on-secondary": "#303030",
+            "surface-container-high": "#2a2a2a",
+            "surface-container": "#201f1f",
+            "primary": "#d3e0b5",
+            "color-canvas-bg": "#FFFFFF",
+            "background": "#131313",
+            "secondary": "#c8c6c5",
+            "tertiary": "#f6cfe9",
+            "color-border": "#3A3A3A",
+            "on-primary-fixed": "#151f04",
+            "color-overlay-hover": "#2E2E2E",
+            "surface-dim": "#131313",
+            "tertiary-fixed": "#ffd7f1",
+            "color-text-primary": "#E8E8E8",
+            "surface-container-low": "#1c1b1b",
+            "surface-container-lowest": "#0e0e0e",
+            "inverse-on-surface": "#313030",
+            "surface-container-highest": "#353534",
+            "primary-fixed": "#dbe8bd",
+            "secondary-fixed": "#e4e2e1",
+            "outline": "#909287",
+            "tertiary-fixed-dim": "#e1bcd5",
+            "error-container": "#93000a",
+            "inverse-primary": "#576341",
+            "surface-tint": "#bfcca2",
+            "on-error-container": "#ffdad6",
+            "secondary-container": "#474746",
+            "on-tertiary": "#42283c",
+            "on-secondary-fixed-variant": "#474746",
+            "primary-fixed-dim": "#bfcca2",
+            "surface": "#131313",
+            "on-tertiary-fixed-variant": "#5a3e53",
+            "on-secondary-container": "#b7b5b4"
+          },
+          borderRadius: {
+            DEFAULT: "0.125rem",
+            lg: "0.25rem",
+            xl: "0.5rem",
+            full: "0.75rem"
+          },
+          spacing: {
+            "space-md": "0.75rem",
+            gutter: "1rem",
+            "gutter-lg": "1.5rem",
+            "space-xl": "1.5rem",
+            "space-xs": "0.25rem",
+            margin: "1rem",
+            "margin-lg": "2rem",
+            "space-lg": "1rem",
+            "margin-md": "1.5rem",
+            "space-sm": "0.5rem"
+          },
+          fontFamily: {
+            "headline-section": ["Space Grotesk"],
+            "body-strong": ["Inter"],
+            "display-hero-mobile": ["Space Grotesk"],
+            "label-mono-bold": ["Space Mono"],
+            "body-default": ["Inter"],
+            "display-hero": ["Space Grotesk"],
+            "label-mono": ["Space Mono"],
+            "body-sm": ["Inter"],
+            "headline-panel": ["Space Mono"],
+            "button-text": ["Space Grotesk"]
+          },
+          fontSize: {
+            "headline-section": ["20px", {lineHeight: "28px", letterSpacing: "-0.01em", fontWeight: "600"}],
+            "body-strong": ["14px", {lineHeight: "20px", fontWeight: "500"}],
+            "display-hero-mobile": ["32px", {lineHeight: "40px", letterSpacing: "-0.01em", fontWeight: "700"}],
+            "label-mono-bold": ["12px", {lineHeight: "16px", letterSpacing: "0.05em", fontWeight: "700"}],
+            "body-default": ["14px", {lineHeight: "20px", fontWeight: "400"}],
+            "display-hero": ["48px", {lineHeight: "56px", letterSpacing: "-0.02em", fontWeight: "700"}],
+            "label-mono": ["11px", {lineHeight: "14px", letterSpacing: "0.04em", fontWeight: "400"}],
+            "body-sm": ["12px", {lineHeight: "16px", fontWeight: "400"}],
+            "headline-panel": ["12px", {lineHeight: "16px", letterSpacing: "0.08em", fontWeight: "700"}],
+            "button-text": ["13px", {lineHeight: "16px", letterSpacing: "0.02em", fontWeight: "600"}]
+          }
+        }
+      }
+    };
+  </script>
+</head>
+<body class="bg-[#C5E1F8] font-body-default text-[#131313] antialiased selection:bg-[#131313] selection:text-[#C5E1F8] h-screen w-screen overflow-hidden">
+<main class="w-full h-full flex flex-col justify-between p-gutter md:px-margin-lg md:py-6 lg:px-12 lg:py-8 box-border">
+<!-- Top Technical Header -->
+<header class="w-full flex items-center justify-between pb-space-md z-30 shrink-0 select-none border-b border-[#131313]/10">
+<div class="flex items-center gap-space-md">
+<span class="font-label-mono-bold text-label-mono text-[#131313] tracking-widest uppercase">[ PIXEL QR // CRAFTSMEN EDITION ]</span>
+<span class="w-1.5 h-1.5 bg-[#131313] rounded-full"></span>
+</div>
+<div class="hidden sm:flex items-center gap-space-lg font-label-mono text-label-mono text-[#2f4251]"><a class="interactive-pixel-btn inline-flex items-center gap-1 font-label-mono text-label-mono text-[#131313] hover:underline underline-offset-4 tracking-wider uppercase transition-colors" href="#"><span class="material-symbols-outlined text-[14px]">info</span><span>[ ABOUT ]</span></a></div>
+</header>
+<!-- Main Content Area: Split Two-Column (Left: Interactive 3D Cylindrical Wheel, Right: Pinned CTA Panel) -->
+<div class="grid grid-cols-1 lg:grid-cols-12 gap-space-xl lg:gap-14 items-center flex-1 h-[calc(100vh-140px)] min-h-0 py-space-sm">
+<!-- LEFT COLUMN: Vertical Curved 3D Wheel Showcase -->
+<section aria-label="Curved 3D Gallery Wheel" class="lg:col-span-7 h-full flex flex-col justify-center relative min-h-0 overflow-hidden cylinder-stage select-none">
+<!-- Wheel HUD Status & Quick Stepper Controls -->
+<div class="w-full flex items-center justify-between pb-2 text-[10px] font-label-mono text-[#131313]/60 uppercase tracking-widest shrink-0 z-20">
+<span class="flex items-center gap-1.5">
+</span>
+<div class="flex items-center gap-2">
+</div>
+</div>
+<!-- 3D Cylindrical Viewport / Drum Container -->
+<div class="drag-canvas relative w-full flex-1 flex items-center justify-center overflow-hidden rounded-lg" id="wheel-viewport">
+<div class="cylinder-track relative w-full max-w-[420px] aspect-square flex items-center justify-center" id="wheel-track">
+<!-- Card 01: Glasses Craftsmen -->
+<article class="cylinder-item absolute w-full max-w-[390px] md:max-w-[420px] aspect-square bg-[#FFFFFF] p-6 sm:p-7 flex flex-col justify-between items-center rounded-DEFAULT border border-black/15 cursor-pointer shadow-lg" data-badge="01.GLASSES // DETERMINISTIC MATRIX ART" data-card-idx="0" data-tag="GLASSES.8BIT" style="display: none; transform: translate3d(0px, 377.57px, -337.11px) rotateX(-83.52deg) scale(0.861); opacity: 0.047; z-index: 71; box-shadow: rgba(19, 19, 19, 0.12) 0px 10px 25px -8px;">
+<div class="w-full flex justify-between items-center text-[10px] font-label-mono text-[#131313]/60 pb-2 border-b border-black/5 pointer-events-none">
+<span>SPEC // 01-GLASSES</span>
+<span>MAT: 45×45 DOTS</span>
+</div>
+<div class="w-full flex-1 flex items-center justify-center p-2 pointer-events-none">
+<svg class="w-full h-full max-w-[250px] max-h-[250px] text-[#131313]" fill="currentColor" shape-rendering="crispEdges" viewbox="0 0 160 160">
+<rect height="40" width="40" x="10" y="10"></rect>
+<rect fill="#FFFFFF" height="28" width="28" x="16" y="16"></rect>
+<rect height="16" width="16" x="22" y="22"></rect>
+<rect height="40" width="40" x="110" y="10"></rect>
+<rect fill="#FFFFFF" height="28" width="28" x="116" y="16"></rect>
+<rect height="16" width="16" x="122" y="22"></rect>
+<rect height="40" width="40" x="10" y="110"></rect>
+<rect fill="#FFFFFF" height="28" width="28" x="16" y="116"></rect>
+<rect height="16" width="16" x="22" y="122"></rect>
+<rect height="36" width="48" x="24" y="60"></rect>
+<rect fill="#FFFFFF" height="24" width="36" x="30" y="66"></rect>
+<rect height="8" width="20" x="38" y="74"></rect>
+<rect height="6" width="8" x="44" y="82"></rect>
+<rect height="8" width="16" x="72" y="68"></rect>
+<rect height="36" width="48" x="88" y="60"></rect>
+<rect fill="#FFFFFF" height="24" width="36" x="94" y="66"></rect>
+<rect height="8" width="20" x="102" y="74"></rect>
+<rect height="6" width="8" x="108" y="82"></rect>
+<rect height="8" width="10" x="14" y="64"></rect>
+<rect height="8" width="10" x="136" y="64"></rect>
+<rect height="24" width="24" x="114" y="114"></rect>
+<rect fill="#FFFFFF" height="16" width="16" x="118" y="118"></rect>
+<rect height="8" width="8" x="122" y="122"></rect>
+<rect height="6" width="6" x="56" y="16"></rect>
+<rect height="6" width="6" x="68" y="16"></rect>
+<rect height="6" width="6" x="80" y="16"></rect>
+<rect height="6" width="6" x="92" y="16"></rect>
+<rect height="6" width="6" x="16" y="56"></rect>
+<rect height="6" width="6" x="16" y="70"></rect>
+<rect height="6" width="6" x="16" y="84"></rect>
+<rect height="6" width="6" x="16" y="98"></rect>
+<rect height="6" width="6" x="60" y="120"></rect>
+<rect height="6" width="6" x="72" y="126"></rect>
+<rect height="6" width="6" x="84" y="118"></rect>
+<rect height="6" width="6" x="96" y="130"></rect>
+<rect height="6" width="6" x="66" y="138"></rect>
+<rect height="6" width="6" x="78" y="142"></rect>
+<rect height="6" width="6" x="90" y="140"></rect>
+</svg>
+</div>
+<div class="w-full flex justify-between items-center text-[10px] font-label-mono text-[#131313]/60 pt-2 border-t border-black/5 pointer-events-none">
+<span>INPUT // CRAFTSMEN.DEV</span>
+<span class="text-emerald-700 font-medium">STATUS: VERIFIED</span>
+</div>
+</article>
+<!-- Card 02: Portrait ISO Halftone -->
+<article class="cylinder-item absolute w-full max-w-[390px] md:max-w-[420px] aspect-square bg-[#FFFFFF] p-6 sm:p-7 flex flex-col justify-between items-center rounded-DEFAULT border border-black/15 cursor-pointer shadow-lg" data-badge="02.PORTRAIT // FLOYD-STEINBERG DITHER" data-card-idx="1" data-tag="PORTRAIT.ISO" style="display: none; transform: translate3d(0px, -377.57px, -337.11px) rotateX(83.52deg) scale(0.861); opacity: 0.047; z-index: 71; box-shadow: rgba(19, 19, 19, 0.12) 0px 10px 25px -8px;">
+<div class="w-full flex justify-between items-center text-[10px] font-label-mono text-[#131313]/60 pb-2 border-b border-black/5 pointer-events-none">
+<span>SPEC // 02-PORTRAIT.ISO</span>
+<span>ISO 18004 COMPLIANT</span>
+</div>
+<div class="relative w-full flex-1 flex items-center justify-center p-2 overflow-hidden pointer-events-none">
+<img class="w-full h-full max-w-[250px] max-h-[250px] object-contain filter contrast-125 select-none" data-alt="High contrast stylized pixelated portrait matrix embedded inside a QR code canvas." src="https://lh3.googleusercontent.com/aida-public/AB6AXuBODN9Tj6137oqEQAtACGJ-8Z1bTzX29v8QJIuayu8pHx4e3F-cqhUGAY72ir9WlbrPCB9wzkoQGwpRw792z__ycMGyAZpQV3NfogZBgVaxkqF45I12G72JoLPG24392MjHEn-9D8uCqjRJn_WsVzY86ug5dX4t4md-X0Yrb27zQzVsVJI7wqtNj73Y65tb2ypDi4OO2IlObFllmlIXEDLCj-Z_RJmeM8nbxchvrGk"/>
+</div>
+<div class="w-full flex justify-between items-center text-[10px] font-label-mono text-[#131313]/60 pt-2 border-t border-black/5 pointer-events-none">
+<span>REDUCTION: 32PX GRID</span>
+<span>DITHER: FLOYD-STEINBERG</span>
+</div>
+</article>
+<!-- Card 03: Cyber Mosaic Fauna -->
+<article class="cylinder-item absolute w-full max-w-[390px] md:max-w-[420px] aspect-square bg-[#FFFFFF] p-6 sm:p-7 flex flex-col justify-between items-center rounded-DEFAULT border border-black/15 cursor-pointer shadow-lg" data-badge="03.CYBER MOSAIC // PARAMETRIC MESH" data-card-idx="2" data-tag="CYBER.MOSAIC" style="display: flex; transform: translate3d(0px, -361.4px, -262.57px) rotateX(72deg) scale(0.88); opacity: 0.193; z-index: 75; box-shadow: rgba(19, 19, 19, 0.12) 0px 10px 25px -8px;">
+<div class="w-full flex justify-between items-center text-[10px] font-label-mono text-[#131313]/60 pb-2 border-b border-black/5 pointer-events-none">
+<span>SPEC // 03-CYBER.MOSAIC</span>
+<span>PARAMETRIC MESH</span>
+</div>
+<div class="w-full flex-1 flex items-center justify-center p-2 pointer-events-none">
+<svg class="w-full h-full max-w-[250px] max-h-[250px] text-[#131313]" fill="currentColor" shape-rendering="crispEdges" viewbox="0 0 160 160">
+<rect height="40" width="40" x="10" y="10"></rect>
+<rect fill="#FFFFFF" height="28" width="28" x="16" y="16"></rect>
+<rect height="16" width="16" x="22" y="22"></rect>
+<rect height="40" width="40" x="110" y="10"></rect>
+<rect fill="#FFFFFF" height="28" width="28" x="116" y="16"></rect>
+<rect height="16" width="16" x="122" y="22"></rect>
+<rect height="40" width="40" x="10" y="110"></rect>
+<rect fill="#FFFFFF" height="28" width="28" x="16" y="116"></rect>
+<rect height="16" width="16" x="22" y="122"></rect>
+<rect height="80" width="8" x="76" y="36"></rect>
+<rect height="8" width="36" x="62" y="44"></rect>
+<rect height="8" width="56" x="52" y="56"></rect>
+<rect height="8" width="20" x="42" y="40"></rect>
+<rect height="8" width="20" x="98" y="40"></rect>
+<rect height="8" width="8" x="34" y="32"></rect>
+<rect height="8" width="8" x="118" y="32"></rect>
+<rect height="24" width="24" x="68" y="76"></rect>
+<rect fill="#FFFFFF" height="12" width="12" x="74" y="82"></rect>
+<rect height="6" width="6" x="77" y="85"></rect>
+<rect height="16" width="8" x="60" y="84"></rect>
+<rect height="16" width="8" x="92" y="84"></rect>
+<rect height="8" width="32" x="64" y="108"></rect>
+<rect height="14" width="14" x="122" y="122"></rect>
+<rect height="6" width="6" x="58" y="126"></rect>
+<rect height="6" width="6" x="96" y="126"></rect>
+<rect height="6" width="6" x="68" y="136"></rect>
+<rect height="6" width="6" x="86" y="136"></rect>
+</svg>
+</div>
+<div class="w-full flex justify-between items-center text-[10px] font-label-mono text-[#131313]/60 pt-2 border-t border-black/5 pointer-events-none">
+<span>CYBER MOSAIC v4</span>
+<span class="text-emerald-700 font-medium">SCAN READ: OPTIMAL</span>
+</div>
+</article>
+<!-- Card 04: Neko Monogram -->
+<article class="cylinder-item absolute w-full max-w-[390px] md:max-w-[420px] aspect-square bg-[#FFFFFF] p-6 sm:p-7 flex flex-col justify-between items-center rounded-DEFAULT border border-black/15 cursor-pointer shadow-lg ring-2 ring-[#131313] shadow-2xl" data-badge="04.NEKO // MONOLITH VECTOR QR" data-card-idx="3" data-tag="NEKO.RAW" style="display: flex; transform: translate3d(0px, 0px, 0px) rotateX(0deg) scale(1); opacity: 1; z-index: 100; box-shadow: rgba(19, 19, 19, 0.35) 0px 25px 50px -12px;">
+<div class="w-full flex justify-between items-center text-[10px] font-label-mono text-[#131313]/60 pb-2 border-b border-black/5 pointer-events-none">
+<span>SPEC // 04-NEKO.RAW</span>
+<span>DYNAMIC VECTOR</span>
+</div>
+<div class="relative w-full flex-1 flex items-center justify-center p-2 pointer-events-none">
+<img class="w-full h-full max-w-[250px] max-h-[250px] object-contain filter contrast-150 select-none" data-alt="Monochrome architectural pixel art monogram integrated into a crisp square QR code structure." src="https://lh3.googleusercontent.com/aida-public/AB6AXuCNsdRAUKVRB5Xz3ky7Ga7GLftmvQt6ghHlBgcH6_NOcJVVwB4G6eo2rFZd1_oMvA0C5TKrDXI8v32ZQa4D25pE_yEakv1MmSjaMcna4gJMlRYi6rx8qjJORASAU1JjII-lS3SzsKXhpyR2gBoK-jKCyKYLnue2yCbY3rpwkKNRTqPP2pW9kaJf24i9SnZqRCDwLFi9mwtxfJJeRlpRVX1YuF3SXNjqZCbuD-6ZPKI"/>
+</div>
+<div class="w-full flex justify-between items-center text-[10px] font-label-mono text-[#131313]/60 pt-2 border-t border-black/5 pointer-events-none">
+<span>CANVAS 5772×5772</span>
+<span>LOSSLESS EXPORT</span>
+</div>
+</article>
+<!-- Card 05: Zen Summit Ink Pixel -->
+<article class="cylinder-item absolute w-full max-w-[390px] md:max-w-[420px] aspect-square bg-[#FFFFFF] p-6 sm:p-7 flex flex-col justify-between items-center rounded-DEFAULT border border-black/15 cursor-pointer shadow-lg" data-badge="05.ZEN SUMMIT // INK PIXEL SHIFT" data-card-idx="4" data-tag="ZEN.SUMMIT" style="display: flex; transform: translate3d(0px, 361.4px, -262.57px) rotateX(-72deg) scale(0.88); opacity: 0.193; z-index: 75; box-shadow: rgba(19, 19, 19, 0.12) 0px 10px 25px -8px;">
+<div class="w-full flex justify-between items-center text-[10px] font-label-mono text-[#131313]/60 pb-2 border-b border-black/5 pointer-events-none">
+<span>SPEC // 05-ZEN.SUMMIT</span>
+<span>GRADIENT DISCRETE MAT</span>
+</div>
+<div class="w-full flex-1 flex items-center justify-center p-2 pointer-events-none">
+<svg class="w-full h-full max-w-[250px] max-h-[250px] text-[#131313]" fill="currentColor" shape-rendering="crispEdges" viewbox="0 0 160 160">
+<rect height="40" width="40" x="10" y="10"></rect>
+<rect fill="#FFFFFF" height="28" width="28" x="16" y="16"></rect>
+<rect height="16" width="16" x="22" y="22"></rect>
+<rect height="40" width="40" x="110" y="10"></rect>
+<rect fill="#FFFFFF" height="28" width="28" x="116" y="16"></rect>
+<rect height="16" width="16" x="122" y="22"></rect>
+<rect height="40" width="40" x="10" y="110"></rect>
+<rect fill="#FFFFFF" height="28" width="28" x="16" y="116"></rect>
+<rect height="16" width="16" x="22" y="122"></rect>
+<rect height="6" width="6" x="77" y="52"></rect>
+<rect height="6" width="18" x="71" y="58"></rect>
+<rect height="6" width="30" x="65" y="64"></rect>
+<rect height="6" width="42" x="59" y="70"></rect>
+<rect height="6" width="54" x="53" y="76"></rect>
+<rect height="6" width="66" x="47" y="82"></rect>
+<rect height="6" width="78" x="41" y="88"></rect>
+<rect height="6" width="90" x="35" y="94"></rect>
+<rect height="14" width="14" x="73" y="32"></rect>
+<rect height="8" width="16" x="60" y="116"></rect>
+<rect height="8" width="16" x="84" y="116"></rect>
+<rect height="8" width="8" x="76" y="128"></rect>
+<rect height="12" width="12" x="120" y="120"></rect>
+<rect height="6" width="6" x="60" y="138"></rect>
+<rect height="6" width="6" x="94" y="138"></rect>
+</svg>
+</div>
+<div class="w-full flex justify-between items-center text-[10px] font-label-mono text-[#131313]/60 pt-2 border-t border-black/5 pointer-events-none">
+<span>JAPANESE INK MODEL</span>
+<span class="text-emerald-700 font-medium">REDUNDANCY 30% H</span>
+</div>
+</article>
+</div>
+</div>
+</section>
+<!-- RIGHT COLUMN: Pinned / Locked Sticky Hero & CTA Console -->
+<section aria-label="Product Manifesto &amp; Actions" class="lg:col-span-5 flex flex-col justify-center space-y-space-xl z-20 h-full select-none">
+<div class="flex flex-col">
+<h1 class="font-display-hero text-display-hero text-[#131313] tracking-tight leading-[1.08]" id="main-title">
+            Turn your image into scannable pixel art
+          </h1>
+<div class="w-16 h-[3px] bg-[#131313] my-space-lg"></div>
+<div class="pt-space-xl flex flex-wrap items-center gap-space-md">
+<a class="interactive-pixel-btn btn-pixel-border-highlight btn-pixel-sweep relative overflow-hidden inline-flex items-center justify-center px-space-xl py-space-md bg-[#131313] text-[#C5E1F8] font-button-text text-button-text uppercase tracking-wider border-2 border-[#131313] hover:bg-transparent hover:text-[#131313] select-none cursor-pointer group" href="/create" id="btn-create-pixel-qr">
+<span class="relative z-10 flex items-center gap-1.5">
+<span>[ CREATE PIXEL QR</span>
+<span class="pixel-arrow">-&gt;</span>
+<span>]</span>
+</span>
+</a>
+</div>
+</div>
+<!-- Technical Telemetry Footer & Dynamic Active Index Indicator -->
+<div class="pt-space-lg flex items-center justify-between border-t border-[#131313]/15">
+</div>
+</section>
+</div>
+<!-- Bottom Edge Mini Status Ribbon -->
+<footer class="w-full flex items-center justify-between pt-space-xs text-[10px] font-label-mono text-[#131313]/50 shrink-0 select-none">
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined text-[12px]">mouse</span>
+</div>
+<div>
+<span>BUILD V2.4-STABLE // PURE DETERMINISTIC CANVAS</span>
+</div>
+</footer>
+</main>
+<!-- Interactive Pixel Particle Burst Engine -->
+<script>
+  (function initPixelParticleBurst() {
+    const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const colors = ['#131313', '#171717', '#B7C49B', '#FFFFFF'];
+
+    function createPixelBurst(originX, originY, count = 20) {
+      if (prefersReducedMotion) return;
+
+      const particleCount = Math.max(16, Math.min(count, 24));
+      const fragment = document.createDocumentFragment();
+
+      for (let i = 0; i < particleCount; i++) {
+        const particle = document.createElement('div');
+        particle.className = 'pixel-particle';
+
+        // Crisp square pixel sizes: 4px, 5px, 6px, 7px, 8px
+        const size = Math.floor(Math.random() * 5) + 4; // 4px to 8px
+        const color = colors[Math.floor(Math.random() * colors.length)];
+
+        // Radial explosion trajectories
+        const angle = Math.random() * Math.PI * 2;
+        const velocity = Math.floor(Math.random() * 75) + 45; // 45px to 120px travel
+        const tx = Math.cos(angle) * velocity;
+        const ty = Math.sin(angle) * velocity + (Math.random() * 15); // subtle gravity pull
+        const rot = Math.floor((Math.random() - 0.5) * 360) + 'deg';
+        const duration = Math.floor(Math.random() * 200) + 600; // 600ms - 800ms
+        const endScale = (Math.random() * 0.3 + 0.1).toFixed(2);
+
+        particle.style.width = `${size}px`;
+        particle.style.height = `${size}px`;
+        particle.style.backgroundColor = color;
+        particle.style.left = `${originX - size / 2}px`;
+        particle.style.top = `${originY - size / 2}px`;
+        particle.style.setProperty('--tx', `${tx.toFixed(1)}px`);
+        particle.style.setProperty('--ty', `${ty.toFixed(1)}px`);
+        particle.style.setProperty('--rot', rot);
+        particle.style.setProperty('--duration', `${duration}ms`);
+        particle.style.setProperty('--end-scale', endScale);
+
+        // Crisp outline for white/light particles to stay visible on pale background
+        if (color === '#FFFFFF') {
+          particle.style.boxShadow = '0 0 1px rgba(19, 19, 19, 0.4)';
+        }
+
+        fragment.appendChild(particle);
+
+        setTimeout(() => {
+          if (particle.parentNode) {
+            particle.parentNode.removeChild(particle);
+          }
+        }, duration + 50);
+      }
+
+      document.body.appendChild(fragment);
+    }
+
+    // Attach particle burst to all interactive pixel buttons or targeted links
+    document.addEventListener('click', (e) => {
+      const btn = e.target.closest('.interactive-pixel-btn, #btn-create-pixel-qr, button, a[href="/create"]');
+      if (!btn) return;
+
+      let x = e.clientX;
+      let y = e.clientY;
+
+      // If keyboard triggered or clicked without pointer coordinates, burst from center of button
+      if (!x || !y) {
+        const rect = btn.getBoundingClientRect();
+        x = rect.left + rect.width / 2;
+        y = rect.top + rect.height / 2;
+      }
+
+      const particleCount = btn.id === 'btn-create-pixel-qr' || btn.getAttribute('href') === '/create' ? 22 : 16;
+      createPixelBurst(x, y, particleCount);
+    });
+  })();
+</script>
+<!-- Interactive Vertical Cylindrical 3D Wheel Engine with Seamless Infinite Loop -->
+<script>
+  (function initCylindricalWheel() {
+    const viewport = document.getElementById('wheel-viewport');
+    const cards = Array.from(document.querySelectorAll('.cylinder-item'));
+    const idxEl = document.getElementById('active-card-idx');
+    const tagEl = document.getElementById('active-card-tag');
+    const badgeEl = document.getElementById('scroll-badge');
+    const btnUp = document.getElementById('btn-wheel-up');
+    const btnDown = document.getElementById('btn-wheel-down');
+
+    if (!viewport || !cards.length) return;
+
+    const totalCards = cards.length;
+    let currentIndex = 0;
+    let targetIndex = 0;
+    let isDragging = false;
+    let startY = 0;
+    let currentY = 0;
+    let dragDistance = 0;
+    let animFrame = null;
+
+    // Check accessibility reduced-motion preference
+    const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    // Geometric parameters for vertical cylindrical drum
+    const angleStep = 360 / totalCards; // 72 degrees per card for full 360° infinite ring
+    const radius = 380;                 // cylinder radius in px (balanced 3D perspective depth)
+
+    // Positive modulo helper for cyclic wrap-around
+    function mod(n, m) {
+      return ((n % m) + m) % m;
+    }
+
+    // Shortest angular difference between two indices on a circular drum
+    function getShortestDistance(cardIdx, currentPos, total) {
+      let rawDiff = cardIdx - mod(currentPos, total);
+      if (rawDiff > total / 2) {
+        rawDiff -= total;
+      } else if (rawDiff < -total / 2) {
+        rawDiff += total;
+      }
+      return rawDiff;
+    }
+
+    function updateCards() {
+      // Modulo active card index [0 .. totalCards - 1]
+      const activeIdx = mod(Math.round(currentIndex), totalCards);
+      const activeCard = cards[activeIdx];
+
+      // Synchronize Right Editorial Header & Telemetry Badges
+      if (activeCard) {
+        const formattedIdx = (activeIdx + 1 < 10 ? '0' : '') + (activeIdx + 1);
+        const tag = activeCard.getAttribute('data-tag') || 'PIXEL.MATRIX';
+        const badge = activeCard.getAttribute('data-badge') || '';
+
+        if (idxEl && idxEl.textContent !== formattedIdx) idxEl.textContent = formattedIdx;
+        if (tagEl && tagEl.textContent !== tag) tagEl.textContent = tag;
+        if (badgeEl && badgeEl.textContent !== badge) badgeEl.textContent = badge;
+      }
+
+      cards.forEach((card, i) => {
+        // Calculate continuous circular distance relative to current floating position
+        const diff = getShortestDistance(i, currentIndex, totalCards);
+        const absDiff = Math.abs(diff);
+
+        // Cylindrical angle in degrees and radians
+        const angleDeg = diff * angleStep;
+        const angleRad = (angleDeg * Math.PI) / 180;
+
+        // Curved 3D positioning along drum perimeter
+        const translateY = Math.sin(angleRad) * radius;
+        const translateZ = (Math.cos(angleRad) - 1) * radius;
+        const rotateX = -angleDeg;
+
+        // Scale & Opacity degradation for cards turning toward back of drum
+        // Center item is 1.0, side items scale down smoothly
+        const scale = Math.max(0.68, 1 - absDiff * 0.12);
+        let opacity = Math.cos(angleRad);
+        opacity = Math.max(0, opacity);
+        // Exponential falloff for clean background fade
+        opacity = Math.pow(opacity, 1.4);
+
+        if (absDiff > 1.8 || opacity <= 0.02) {
+          card.style.display = 'none';
+        } else {
+          card.style.display = 'flex';
+          card.style.transform = `translate3d(0px, ${translateY.toFixed(2)}px, ${translateZ.toFixed(2)}px) rotateX(${rotateX.toFixed(2)}deg) scale(${scale.toFixed(3)})`;
+          card.style.opacity = opacity.toFixed(3);
+          card.style.zIndex = `${Math.round(100 - absDiff * 25)}`;
+
+          if (absDiff < 0.45) {
+            card.classList.add('ring-2', 'ring-[#131313]', 'shadow-2xl');
+            card.style.boxShadow = '0 25px 50px -12px rgba(19, 19, 19, 0.35)';
+          } else {
+            card.classList.remove('ring-2', 'ring-[#131313]', 'shadow-2xl');
+            card.style.boxShadow = '0 10px 25px -8px rgba(19, 19, 19, 0.12)';
+          }
+        }
+      });
+    }
+
+    // Smooth Lerp Animation Loop with wrap-around continuous coordinates
+    function animate() {
+      const diff = targetIndex - currentIndex;
+      if (Math.abs(diff) > 0.001) {
+        currentIndex += diff * (prefersReducedMotion ? 0.35 : 0.16);
+      } else {
+        currentIndex = targetIndex;
+      }
+
+      // Keep coordinates bounded to prevent infinite numeric overflow while preserving smooth float lerp
+      if (!isDragging && Math.abs(diff) < 0.005) {
+        const wrappedTarget = mod(targetIndex, totalCards);
+        const shift = targetIndex - wrappedTarget;
+        targetIndex -= shift;
+        currentIndex -= shift;
+      }
+
+      updateCards();
+      animFrame = requestAnimationFrame(animate);
+    }
+    animate();
+
+    function snapTo(index) {
+      targetIndex = index;
+    }
+
+    // Wheel Scroll Listener: infinite loop in both directions
+    let wheelTimeout;
+    viewport.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      const delta = Math.sign(e.deltaY);
+      clearTimeout(wheelTimeout);
+      wheelTimeout = setTimeout(() => {
+        snapTo(targetIndex + delta);
+      }, 25);
+    }, { passive: false });
+
+    // Drag / Touch gestures for seamless cylindrical wheel manipulation
+    viewport.addEventListener('pointerdown', (e) => {
+      isDragging = true;
+      startY = e.clientY;
+      dragDistance = 0;
+      viewport.setPointerCapture(e.pointerId);
+    });
+
+    viewport.addEventListener('pointermove', (e) => {
+      if (!isDragging) return;
+      currentY = e.clientY;
+      const deltaY = currentY - startY;
+      dragDistance += Math.abs(deltaY);
+      // Infinite drag response without clamping boundaries
+      targetIndex -= deltaY / 125;
+      startY = currentY;
+    });
+
+    function endDrag(e) {
+      if (!isDragging) return;
+      isDragging = false;
+      try { viewport.releasePointerCapture(e.pointerId); } catch(err) {}
+      // Snap to nearest integer on release
+      snapTo(Math.round(targetIndex));
+    }
+
+    viewport.addEventListener('pointerup', endDrag);
+    viewport.addEventListener('pointercancel', endDrag);
+
+    // Direct card click focus: takes the shortest path along the infinite loop
+    cards.forEach((card, idx) => {
+      card.addEventListener('click', (e) => {
+        if (dragDistance > 8) return;
+        const currentActive = mod(targetIndex, totalCards);
+        let shortestDist = getShortestDistance(idx, currentActive, totalCards);
+        snapTo(targetIndex + shortestDist);
+      });
+    });
+
+    // Stepper Button Listeners (Infinite Up & Down)
+    if (btnUp) {
+      btnUp.addEventListener('click', () => snapTo(Math.round(targetIndex) - 1));
+    }
+    if (btnDown) {
+      btnDown.addEventListener('click', () => snapTo(Math.round(targetIndex) + 1));
+    }
+
+    // Keyboard Arrow Accessibility Navigation
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowUp') {
+        snapTo(Math.round(targetIndex) - 1);
+      } else if (e.key === 'ArrowDown') {
+        snapTo(Math.round(targetIndex) + 1);
+      }
+    });
+
+    // Initial render
+    updateCards();
+  })();
+</script>
+</body></html>

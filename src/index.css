@@ -1,0 +1,801 @@
+@import "tailwindcss";
+
+/* PP Mori — the typeface used by the GSAP text-scrambling demo. */
+@font-face {
+  font-family: "Mori";
+  src: url("./assets/fonts/PPMori-Regular.woff") format("woff");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Mori";
+  src: url("./assets/fonts/PPMori-SemiBold.woff") format("woff");
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+}
+
+/* ==========================================================================
+   Pixel QR — Design tokens
+   Source of truth: docs/design.md v1.0 · "Minimal Retro Pixel"
+
+   Two tiers only:
+     Tier 1 — primitives: the raw ramp. Never flip.
+     Tier 2 — semantic aliases: what the UI consumes. Dark-only, because
+              design.md defines a single (dark) palette.
+
+   Components must reference Tier 2 (var(--background), var(--border), …),
+   never Tier 1. Theme change = override the aliases, primitives stay put.
+   ========================================================================== */
+
+/* --------------------------------------------------------------------------
+   Tier 1 — primitives
+   design.md's neutrals are exactly neutral (R = G = B), so this ramp keeps
+   chroma at 0 instead of picking a warm or cool tint.
+   -------------------------------------------------------------------------- */
+:root {
+  --neutral-50: #f5f5f5;
+  --neutral-100: #e8e8e8; /* design.md color-text */
+  --neutral-200: #c9c9c9;
+  --neutral-300: #a0a0a0;
+  --neutral-400: #777777; /* design.md color-muted */
+  --neutral-500: #565656;
+  --neutral-600: #3a3a3a; /* design.md color-border */
+  --neutral-700: #2e2e2e;
+  --neutral-800: #242424; /* design.md color-surface */
+  --neutral-900: #171717; /* design.md color-background */
+
+  /* One accent, five steps for interaction states. */
+  --sage-300: #cbd6b4;
+  --sage-400: #b7c49b; /* design.md color-accent */
+  --sage-500: #a2b083;
+  --sage-600: #8c9a70;
+  --sage-950: #2b3226;
+
+  /* Status. Muted brick so it sits beside sage without competing. */
+  --red-500: #c46b5e;
+}
+
+/* --------------------------------------------------------------------------
+   Tier 2 — semantic aliases (surface vocabulary)
+   -------------------------------------------------------------------------- */
+:root {
+  color-scheme: dark;
+
+  --background: var(--neutral-900);
+  --foreground: var(--neutral-100);
+
+  --card: var(--neutral-800);
+  --card-foreground: var(--foreground);
+
+  --popover: var(--neutral-700);
+  --popover-foreground: var(--foreground);
+
+  --primary: var(--sage-400);
+  --primary-foreground: var(--neutral-900);
+
+  --secondary: var(--neutral-700);
+  --secondary-foreground: var(--foreground);
+
+  --muted: var(--neutral-700);
+  /* design.md color-muted. 4.0:1 on --background, 3.5:1 on --card:
+     fine for labels at >=16px/600, not for small body copy. */
+  --muted-foreground: var(--neutral-400);
+
+  --accent: var(--sage-950);
+  --accent-foreground: var(--primary);
+
+  --destructive: var(--red-500);
+  --destructive-foreground: var(--neutral-900);
+
+  --border: var(--neutral-600);
+  --input: var(--border);
+  --ring: var(--primary);
+
+  /* Neutral frame around artwork; the QR itself supplies the color. */
+  --outline-image: var(--border);
+}
+
+/* --------------------------------------------------------------------------
+   Tailwind v4 — utilities built on the aliases above.
+   `inline` keeps utilities resolving the live alias, so a future theme swap
+   is one block of overrides.
+   -------------------------------------------------------------------------- */
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-outline-image: var(--outline-image);
+}
+
+/* Static tokens. Spacing is deliberately absent: Tailwind's base-4 scale
+   (--spacing: 0.25rem) is the spacing system, not a parallel one. */
+@theme {
+  /* Typography — design.md §3 (700 hero/page title, 600 sections, 400/500 UI) */
+  --font-heading: "Space Grotesk", ui-sans-serif, system-ui, sans-serif;
+  --font-body: "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "Space Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  --text-xs: 0.75rem; /* 12 — technical metadata */
+  --text-xs--line-height: 1.5;
+  --text-sm: 0.875rem; /* 14 */
+  --text-sm--line-height: 1.5;
+  --text-base: 1rem; /* 16 — body / interface */
+  --text-base--line-height: 1.6;
+  --text-lg: 1.25rem; /* 20 */
+  --text-lg--line-height: 1.4;
+  --text-xl: 1.5rem; /* 24 — card / section */
+  --text-xl--line-height: 1.3;
+  --text-2xl: 2rem; /* 32 — page title */
+  --text-2xl--line-height: 1.2;
+  --text-3xl: 3rem; /* 48 — hero */
+  --text-3xl--line-height: 1.1;
+
+  /* Radius — one base, derived (design.md: square or restrained corners) */
+  --radius: 4px;
+  --radius-sm: calc(var(--radius) - 4px); /* 0 — square */
+  --radius-md: calc(var(--radius) - 2px); /* 2 */
+  --radius-lg: var(--radius); /* 4 */
+
+  /* Shadows — layered, low opacity, for a dark UI */
+  --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.4);
+  --shadow-md:
+    0 2px 4px -1px rgb(0 0 0 / 0.45), 0 4px 12px -2px rgb(0 0 0 / 0.35);
+  --shadow-lg:
+    0 8px 24px -4px rgb(0 0 0 / 0.5), 0 2px 6px -1px rgb(0 0 0 / 0.4);
+
+  /* Layer scale — components use var(--z-*), never raw numbers */
+  --z-base: 0;
+  --z-raised: 10;
+  --z-dropdown: 20;
+  --z-sticky: 30;
+  --z-overlay: 40;
+  --z-modal: 50;
+  --z-toast: 60;
+}
+
+/* --------------------------------------------------------------------------
+   Base styles — design.md §3–§6
+   -------------------------------------------------------------------------- */
+@layer base {
+  *,
+  ::before,
+  ::after,
+  ::backdrop {
+    border-color: var(--border);
+  }
+
+  body {
+    /* background-color: #FAF6EE; */
+    color: #1E1E1E;
+    font-family: var(--font-body);
+    font-size: var(--text-base);
+    line-height: 1.6;
+    font-synthesis: none;
+    text-rendering: optimizeLegibility;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  h6,
+  .display {
+    font-family: var(--font-heading);
+    color: var(--foreground);
+    font-weight: 600;
+    text-wrap: balance;
+  }
+
+  h1 {
+    font-size: var(--text-3xl);
+    line-height: 1.1;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+  }
+
+  h2 {
+    font-size: var(--text-xl);
+    line-height: 1.3;
+    letter-spacing: -0.01em;
+  }
+
+  h3 {
+    font-size: var(--text-lg);
+    line-height: 1.4;
+  }
+
+  h4 {
+    font-size: var(--text-base);
+    line-height: 1.5;
+  }
+
+  code,
+  kbd,
+  samp,
+  pre,
+  .mono,
+  .technical-label,
+  .metadata {
+    font-family: var(--font-mono);
+  }
+
+  /* Space Mono is for short technical strings, never paragraphs. */
+  .technical-label,
+  .metadata {
+    font-size: var(--text-xs);
+    letter-spacing: 0.02em;
+  }
+
+  ::selection {
+    background-color: var(--primary);
+    color: var(--primary-foreground);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    ::before,
+    ::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}
+
+/* --------------------------------------------------------------------------
+   Retro Pixel Utilities, Animations & Stage Background
+   -------------------------------------------------------------------------- */
+.retro-checker-bg {
+  background-color: #F4EFE3;
+  background-image:
+    linear-gradient(45deg, #EBE4D5 25%, transparent 25%),
+    linear-gradient(-45deg, #EBE4D5 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, #EBE4D5 75%),
+    linear-gradient(-45deg, transparent 75%, #EBE4D5 75%);
+  background-size: 16px 16px;
+  background-position: 0 0, 0 8px, 8px -8px, -8px 0px;
+}
+
+.pixel-canvas {
+  image-rendering: -moz-crisp-edges;
+  image-rendering: -webkit-crisp-edges;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+
+/* Custom range thumb for retro sliders */
+input[type="range"].retro-range {
+  -webkit-appearance: none;
+  appearance: none;
+  background: transparent;
+}
+
+input[type="range"].retro-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 18px;
+  width: 10px;
+  background: #B7C49B;
+  border: 2px solid #1E1E1E;
+  cursor: ew-resize;
+  box-shadow: 1px 1px 0px #1E1E1E;
+}
+
+input[type="range"].retro-range::-moz-range-thumb {
+  height: 18px;
+  width: 10px;
+  background: #B7C49B;
+  border: 2px solid #1E1E1E;
+  cursor: ew-resize;
+  box-shadow: 1px 1px 0px #1E1E1E;
+}
+
+/* Interactive 8-bit Pixel Button Hover & Click Animations */
+.pixel-interactive-btn {
+  position: relative;
+  transition: transform 0.08s steps(2, jump-none), box-shadow 0.08s steps(2, jump-none);
+}
+
+.pixel-interactive-btn:not(:disabled):hover {
+  transform: translate(-2px, -2px);
+  box-shadow: 3px 3px 0px #1E1E1E !important;
+}
+
+.pixel-interactive-btn:not(:disabled):active {
+  transform: translate(2px, 2px) !important;
+  box-shadow: 1px 1px 0px #1E1E1E !important;
+}
+
+/* Floating retro text popup */
+@keyframes retro-popup-fly {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, 0) scale(0.6);
+  }
+  20% {
+    opacity: 1;
+    transform: translate(-50%, -12px) scale(1.05);
+  }
+  70% {
+    opacity: 1;
+    transform: translate(-50%, -24px) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -36px) scale(0.9);
+  }
+}
+
+.retro-floating-popup {
+  position: fixed;
+  pointer-events: none;
+  z-index: 9999;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  padding: 3px 8px;
+  background-color: #B7C49B;
+  color: #1E1E1E;
+  border: 2px solid #1E1E1E;
+  box-shadow: 2px 2px 0px #1E1E1E;
+  white-space: nowrap;
+  animation: retro-popup-fly 0.85s forwards steps(8, jump-none);
+}
+
+/* Pixel Explosion Particles */
+.retro-particle {
+  position: fixed;
+  pointer-events: none;
+  z-index: 9998;
+  border: 1px solid #1E1E1E;
+  image-rendering: pixelated;
+}
+
+/* ==========================================================================
+   Landing page — "Minimal Retro Pixel" (light canvas variant)
+   Scoped with `lp-` so the dark studio pages keep their own tokens.
+   ========================================================================== */
+/* Scroll stays enabled; only the scrollbar chrome is hidden on home. */
+html.lp-hide-scrollbar,
+html.lp-hide-scrollbar body {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+html.lp-hide-scrollbar::-webkit-scrollbar,
+html.lp-hide-scrollbar body::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
+.lp-page {
+  min-height: 100svh;
+  background: #C5E1F8;
+  color: #131313;
+  font-family: var(--font-body);
+}
+
+/* The stage sticks while this track supplies the scroll distance that
+   ScrollTrigger turns into wheel rotation. */
+.lp-scroll-track {
+  position: relative;
+  height: 500vh;
+  height: 500svh;
+}
+
+.lp-stage {
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  height: 100svh;
+  overflow: hidden;
+  background: #C5E1F8;
+}
+
+.lp-stage-inner {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  padding: 16px 16px 12px;
+}
+
+@media (min-width: 768px) {
+  .lp-stage-inner {
+    padding: 24px 32px 16px;
+  }
+}
+
+@media (min-width: 1024px) {
+  .lp-stage-inner {
+    padding: 32px 48px 20px;
+  }
+}
+
+/* Technical header ------------------------------------------------------- */
+.lp-header {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid rgba(19, 19, 19, 0.12);
+}
+
+.lp-brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 14px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: #131313;
+}
+
+.lp-dot {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  border-radius: 9999px;
+  background: #131313;
+}
+
+.lp-about {
+  display: none;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  line-height: 14px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  text-decoration: none;
+  color: #131313;
+}
+
+.lp-about svg {
+  width: 14px;
+  height: 14px;
+}
+
+.lp-about:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+@media (min-width: 640px) {
+  .lp-about {
+    display: inline-flex;
+  }
+}
+
+/* Split layout ----------------------------------------------------------- */
+.lp-main {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: center;
+  gap: 24px;
+  padding: 12px 0;
+}
+
+@media (min-width: 1024px) {
+  .lp-main {
+    grid-template-columns: minmax(0, 6fr) minmax(0, 6fr);
+    gap: 56px;
+  }
+}
+
+/* 3D cylindrical wheel -------------------------------------------------- */
+.lp-gallery {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+}
+
+.lp-cylinder-stage {
+  position: relative;
+  flex: 1 1 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 0;
+  overflow: hidden;
+  perspective: 1300px;
+  perspective-origin: 50% 50%;
+  transform-style: preserve-3d;
+}
+
+.lp-drag-canvas {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transform-style: preserve-3d;
+  cursor: grab;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: pan-y;
+}
+
+.lp-drag-canvas:active {
+  cursor: grabbing;
+}
+
+.lp-cylinder-track {
+  position: relative;
+  width: min(100%, 68vw, 34vh);
+  width: min(100%, 68vw, 34svh);
+  aspect-ratio: 1 / 1;
+  flex: 0 0 auto;
+  transform-style: preserve-3d;
+  will-change: transform;
+}
+
+@media (min-width: 1024px) {
+  .lp-cylinder-track {
+    width: min(100%, 280px, 26vh);
+    width: min(100%, 280px, 26svh);
+  }
+}
+
+.lp-cylinder-item {
+  position: absolute;
+  inset: 0;
+  transform-style: preserve-3d;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  will-change: transform, opacity;
+}
+
+.lp-card {
+  box-sizing: border-box;
+  display: block;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  overflow: hidden;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  cursor: pointer;
+}
+
+.lp-card img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  image-rendering: pixelated;
+  pointer-events: none;
+}
+
+/* Editorial hero & CTA --------------------------------------------------- */
+.lp-hero {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-width: 0;
+  gap: 24px;
+}
+
+.lp-hero-copy {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+.lp-hero-title {
+  margin: 0;
+  font-family: "Mori", var(--font-heading);
+  font-size: 48px;
+  font-weight: 600;
+  line-height: 1.08;
+  letter-spacing: -0.03em;
+  color: #131313;
+}
+
+.lp-hero-title span {
+  display: block;
+}
+
+@media (max-width: 1023px) {
+  .lp-hero-title {
+    font-size: 32px;
+    line-height: 40px;
+    letter-spacing: -0.01em;
+  }
+}
+
+.lp-hero-rule {
+  width: 64px;
+  height: 3px;
+  margin: 24px 0;
+  background: #131313;
+}
+
+.lp-cta {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 12px 24px;
+  border: 2px solid #131313;
+  background: #131313;
+  color: #C5E1F8;
+  font-family: var(--font-heading);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 16px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  text-decoration: none;
+  cursor: pointer;
+  overflow: hidden;
+  transition:
+    transform 0.1s cubic-bezier(0.4, 0, 0.2, 1),
+    background-color 0.15s ease,
+    color 0.15s ease;
+}
+
+.lp-cta span {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.lp-cta:hover {
+  background: transparent;
+  color: #131313;
+}
+
+.lp-cta:active {
+  transform: scale(0.96);
+}
+
+.lp-telemetry {
+  border-top: 1px solid rgba(19, 19, 19, 0.15);
+  padding-top: 12px;
+}
+
+/* Bottom status ribbon --------------------------------------------------- */
+.lp-footer {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding-top: 4px;
+  border-top: 1px solid rgba(19, 19, 19, 0.12);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  line-height: 14px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: rgba(19, 19, 19, 0.5);
+}
+
+.lp-footer-lock svg {
+  width: 12px;
+  height: 12px;
+}
+
+.lp-footer-build {
+  display: none;
+}
+
+@media (min-width: 640px) {
+  .lp-footer-build {
+    display: inline;
+  }
+}
+
+/* Mobile: keep the wheel and hero as one centred, compact group --------- */
+@media (max-width: 1023px) {
+  .lp-main {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: stretch;
+    gap: 16px;
+    padding: 4px 0;
+  }
+
+  .lp-gallery {
+    flex: 0 0 auto;
+    height: auto;
+  }
+
+  .lp-cylinder-stage {
+    flex: 0 0 auto;
+    height: min(63svh, 660px);
+  }
+
+  .lp-cylinder-track {
+    width: min(100%, 48vw, 166px, 17svh);
+  }
+
+  .lp-hero {
+    gap: 12px;
+    align-items: center;
+    text-align: center;
+  }
+
+  .lp-hero-copy {
+    align-items: center;
+  }
+
+  .lp-hero-title {
+    font-size: 30px;
+    line-height: 1.12;
+    letter-spacing: -0.02em;
+  }
+
+  .lp-hero-rule {
+    margin: 10px 0;
+  }
+
+  .lp-cta {
+    padding: 10px 20px;
+    font-size: 12px;
+  }
+}
+
+@media (max-width: 639px) {
+  .lp-hero-title {
+    font-size: 24px;
+    line-height: 1.15;
+  }
+
+  .lp-cta {
+    padding: 8px 14px;
+    font-size: 11px;
+    line-height: 14px;
+  }
+}
+
+
