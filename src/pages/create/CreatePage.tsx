@@ -38,6 +38,7 @@ export function CreatePage() {
     setScale,
     isExporting,
     validation,
+    exportNotice,
     previewCanvasRef,
     handleLoadFile,
     handleClearImage,
@@ -113,6 +114,7 @@ export function CreatePage() {
           hasImage={hasImage}
           hasContent={Boolean(effectivePayload)}
           isExporting={isExporting}
+          notice={exportNotice}
           onDownload={handleDownloadPNG}
         />
       </div>

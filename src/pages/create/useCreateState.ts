@@ -19,6 +19,15 @@ import type { ValidationResult } from '../../engine/validation/decode';
 export type ViewMode = 'card' | 'stamp';
 export type ScaleMultiplier = 1 | 2 | 4 | 6 | 8;
 
+/** Non-blocking export feedback surfaced next to the download button. */
+export interface ExportNotice {
+  level: 'warning' | 'error';
+  message: string;
+}
+
+/** Chrome (Android) caps canvas area around 16.7M px; stay under it. */
+const SAFE_EXPORT_SIDE = Math.floor(Math.sqrt(16_777_216));
+
 export interface CreateValidation extends ValidationResult {
   renderMode: RenderModeName | 'none';
   experimental: boolean;
@@ -62,6 +71,7 @@ export function useCreateState() {
   const [viewMode, setViewMode] = useState<ViewMode>('card');
   const [scale, setScale] = useState<ScaleMultiplier>(1);
   const [isExporting, setIsExporting] = useState(false);
+  const [exportNotice, setExportNotice] = useState<ExportNotice | null>(null);
 
   const [validation, setValidation] = useState<CreateValidation>(UNTESTED);
   const [generation, setGeneration] = useState<GenerationResult | null>(null);
@@ -257,27 +267,60 @@ export function useCreateState() {
     }
   }, [sourceImage, sourceDimensions, applySubjectSuggestion]);
 
+  /**
+   * Largest multiplier whose export canvas fits the mobile canvas area
+   * budget. Export side ≈ (modules + frame band) × module size, where
+   * module size = 10 × multiplier; keep a small band allowance of 3 modules.
+   */
+  const maxSafeMultiplier = useCallback((matrixSize: number): ScaleMultiplier => {
+    const sidePerMultiplier = (matrixSize + 4 * 2 + 3) * 10;
+    const cap = Math.floor(SAFE_EXPORT_SIDE / sidePerMultiplier);
+    const options: ScaleMultiplier[] = [1, 2, 4, 6, 8];
+    const safe = options.filter((m) => m <= cap);
+    return safe.length > 0 ? safe[safe.length - 1]! : 1;
+  }, []);
+
   const handleDownloadPNG = useCallback(async () => {
     if (!sourceImage || !sourceDimensions || !effective.payload || !qrMatrix || isExporting) return;
     setIsExporting(true);
+    setExportNotice(null);
 
-    try {
-      const analysis = buildAnalysis(qrMatrix);
-      const pixelArt = buildPixelArt();
-      const pixelArtSource = buildPixelArtSource();
-      const result = generateQr({
+    const attemptExport = (multiplier: ScaleMultiplier) =>
+      generateQr({
         matrix: qrMatrix,
         payload: effective.payload,
         mode: generationMode,
-        analysis,
-        pixelArt,
-        pixelArtSource,
+        analysis: buildAnalysis(qrMatrix),
+        pixelArt: buildPixelArt(),
+        pixelArtSource: buildPixelArtSource(),
         pixelArtPreset: pixelPreset,
-        scale: 10 * scale,
+        scale: 10 * multiplier,
         margin: 4,
         validateFinal: true,
         frame: viewMode,
       });
+
+    try {
+      let usedMultiplier: ScaleMultiplier = scale;
+      let result: ReturnType<typeof attemptExport>;
+      try {
+        result = attemptExport(scale);
+      } catch (renderErr) {
+        // Canvas allocation can fail on mobile when the requested multiplier
+        // exceeds the device canvas area budget. Retry once at a safe scale
+        // instead of failing the export outright.
+        const safeMultiplier = maxSafeMultiplier(qrMatrix.size);
+        if (safeMultiplier < scale) {
+          result = attemptExport(safeMultiplier);
+          usedMultiplier = safeMultiplier;
+          setExportNotice({
+            level: 'warning',
+            message: `DEVICE CANVAS LIMIT — EXPORTED AT ${safeMultiplier}× INSTEAD OF ${scale}×`,
+          });
+        } else {
+          throw renderErr;
+        }
+      }
 
       const suffix = [
         result.mode,
@@ -288,13 +331,30 @@ export function useCreateState() {
         result.validation.status === 'valid' ? '' : 'unvalidated',
       ].filter(Boolean).join('-');
 
-      const dataUrl = result.canvas.toDataURL('image/png');
+      if (result.fallbackUsed) {
+        setExportNotice({
+          level: 'warning',
+          message: 'ARTWORK FAILED THE FINAL SCAN CHECK — PLAIN QR EXPORTED. TRY DOWNLOADING AGAIN',
+        });
+      }
+
+      // Blob URL download: giant data: URLs are unreliable on Android
+      // (silent failures in Chrome/Samsung Internet); blobs are not.
+      const blob = await new Promise<Blob | null>((resolve) => {
+        result.canvas.toBlob((value) => resolve(value), 'image/png');
+      });
+      if (!blob) throw new Error('PNG encoding returned no data');
+
+      const objectUrl = URL.createObjectURL(blob);
       const anchor = document.createElement('a');
-      anchor.href = dataUrl;
-      anchor.download = `pixel-qr-${scale}x-${suffix}-${Date.now()}.png`;
+      anchor.href = objectUrl;
+      anchor.download = `pixel-qr-${usedMultiplier}x-${suffix}-${Date.now()}.png`;
       document.body.appendChild(anchor);
       anchor.click();
       document.body.removeChild(anchor);
+      // Deferred revoke: an immediate revoke can abort the download on
+      // mobile browsers that start it asynchronously.
+      setTimeout(() => URL.revokeObjectURL(objectUrl), 10_000);
 
       setValidation({
         ...result.validation,
@@ -306,10 +366,15 @@ export function useCreateState() {
       setGeneration(result);
     } catch (err) {
       console.error('Export failed:', err);
+      const message = err instanceof Error ? err.message : 'Unknown error';
+      setExportNotice({
+        level: 'error',
+        message: `EXPORT FAILED — ${message.toUpperCase()} — TRY AGAIN`,
+      });
     } finally {
       setIsExporting(false);
     }
-  }, [sourceImage, sourceDimensions, qrMatrix, isExporting, buildAnalysis, buildPixelArt, buildPixelArtSource, effective.payload, generationMode, pixelPreset, viewMode, scale]);
+  }, [sourceImage, sourceDimensions, qrMatrix, isExporting, buildAnalysis, buildPixelArt, buildPixelArtSource, effective.payload, generationMode, pixelPreset, viewMode, scale, maxSafeMultiplier]);
 
   return {
     payload,
@@ -351,6 +416,7 @@ export function useCreateState() {
     scale,
     setScale,
     isExporting,
+    exportNotice,
     validation,
     generation,
     previewCanvasRef,

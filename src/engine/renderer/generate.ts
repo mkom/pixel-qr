@@ -2,6 +2,7 @@ import type { AnalyzedImage } from '../image/analyze'
 import type { SampledImage } from '../image/types'
 import type { QrMatrix } from '../qr/types'
 import {
+  validateCanvasAnySize,
   validateCanvasMulti,
   type ValidationResult,
 } from '../validation/decode'
@@ -84,7 +85,11 @@ function toHtmlCanvas(source: HTMLCanvasElement | OffscreenCanvas): HTMLCanvasEl
   const el = document.createElement('canvas')
   el.width = source.width
   el.height = source.height
-  el.getContext('2d')?.drawImage(source as CanvasImageSource, 0, 0)
+  const ctx = el.getContext('2d')
+  // A missing context would silently produce a blank canvas (and a blank
+  // export). Fail loudly instead so the caller can surface the error.
+  if (!ctx) throw new Error('Failed to acquire 2D context for canvas conversion')
+  ctx.drawImage(source as CanvasImageSource, 0, 0)
   return el
 }
 
@@ -334,6 +339,30 @@ export function generateQr(options: GenerateOptions): GenerationResult {
     const k = Math.max(4, Math.floor(Math.min(600, width) / totalModules))
     return [totalModules * k, totalModules * Math.max(4, k - 2)] as const
   }
+  // Lenient retry ladder: export-size, preview-size and smaller sampling
+  // grids. A single missed decode at one grid must not strip the artwork.
+  const lenientSizesFor = (width: number) => {
+    const ladder = [
+      totalModules * 12,
+      totalModules * 10,
+      totalModules * 8,
+      totalModules * 6,
+      totalModules * 4,
+    ]
+    return [...new Set([...sizesFor(width), ...ladder])]
+  }
+
+  /**
+   * Strict final-size decode first; on a miss, accept the artwork when ANY
+   * other sampling grid still decodes the exact payload. Falls back to the
+   * conventional symbol only when the artwork truly fails everywhere.
+   */
+  function validateFinalArtwork(canvas: HTMLCanvasElement): ValidationResult {
+    const strict = validateCanvasMulti(canvas, payload, sizesFor(sourceWidth))
+    if (strict.status === 'valid') return strict
+    const lenient = validateCanvasAnySize(canvas, payload, lenientSizesFor(sourceWidth))
+    return lenient.status === 'valid' ? lenient : strict
+  }
 
   function fallbackToConventional(): void {
     render = renderQr(matrix, { scale: finalScale, margin, style: CONVENTIONAL_STYLE })
@@ -347,10 +376,10 @@ export function generateQr(options: GenerateOptions): GenerationResult {
   }
 
   // The preview validation uses a dedicated check render. Before export we
-  // also decode the exact final-size pixels; if integer scaling changed the
-  // sampling grid, fall back to the conventional symbol.
+  // also decode the exact final-size pixels; a single missed grid retries at
+  // other sizes (artwork kept) before falling back to the conventional symbol.
   if (options.validateFinal) {
-    finalValidation = validateCanvasMulti(finalCanvas, payload, sizesFor(sourceWidth))
+    finalValidation = validateFinalArtwork(finalCanvas)
     if (finalValidation.status !== 'valid') fallbackToConventional()
   }
 
@@ -362,12 +391,12 @@ export function generateQr(options: GenerateOptions): GenerationResult {
   // not just the bare QR. A failed decode falls back to a framed conventional
   // symbol, never to a frame-less PNG.
   if (options.validateFinal) {
-    finalValidation = validateCanvasMulti(output, payload, sizesFor(sourceWidth))
+    finalValidation = validateFinalArtwork(output)
     if (finalValidation.status !== 'valid') {
       fallbackToConventional()
       framed = applyFrame(finalCanvas, render.moduleSize, frame)
       output = toHtmlCanvas(framed.canvas)
-      finalValidation = validateCanvasMulti(output, payload, sizesFor(sourceWidth))
+      finalValidation = validateFinalArtwork(output)
     }
   }
 

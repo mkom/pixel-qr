@@ -92,12 +92,12 @@ export function sampleImageToGrid(
 
   if (typeof OffscreenCanvas !== 'undefined') {
     canvas = new OffscreenCanvas(targetSize, targetSize)
-    ctx = canvas.getContext('2d')
+    ctx = canvas.getContext('2d', { willReadFrequently: true })
   } else {
     canvas = document.createElement('canvas')
     canvas.width = targetSize
     canvas.height = targetSize
-    ctx = canvas.getContext('2d')
+    ctx = canvas.getContext('2d', { willReadFrequently: true })
   }
 
   if (!ctx) {
