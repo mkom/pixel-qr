@@ -1,10 +1,12 @@
 import type React from 'react';
+import { PixelButton } from '../../../components/ui/PixelButton';
 import type { CreateState } from './types';
 
 interface MobilePreviewStageProps {
   state: CreateState;
   matrixSize: number;
   onDropzoneClick: () => void;
+  onOpenZoom: () => void;
 }
 
 /** Artwork stage from stitch_custom_design_system (2) — compact, preview-first. */
@@ -12,6 +14,7 @@ export const MobilePreviewStage: React.FC<MobilePreviewStageProps> = ({
   state,
   matrixSize,
   onDropzoneClick,
+  onOpenZoom,
 }) => {
   const { previewCanvasRef, mode, hasImage, payload } = state;
   const hasContent = payload.trim().length > 0;
@@ -37,6 +40,20 @@ export const MobilePreviewStage: React.FC<MobilePreviewStageProps> = ({
           <span className="bg-[#B7C49B] text-[#1E1E1E] px-1.5 py-0.5 font-bold uppercase">
             {mode}
           </span>
+          <PixelButton
+            type="button"
+            enableExplosion={false}
+            disabled={!hasImage}
+            onClick={onOpenZoom}
+            popupMsg="ZOOM PREVIEW"
+            className={`font-mono text-[8px] px-1.5 py-0.5 border border-white font-bold whitespace-nowrap ${
+              hasImage
+                ? 'bg-white text-[#1E1E1E] hover:bg-[#FFD0DC]'
+                : 'bg-white/40 text-white/60 cursor-not-allowed'
+            }`}
+          >
+            ZOOM
+          </PixelButton>
         </div>
       </div>
 
@@ -60,9 +77,10 @@ export const MobilePreviewStage: React.FC<MobilePreviewStageProps> = ({
         <div
           onClick={() => {
             if (!hasImage) onDropzoneClick();
+            else onOpenZoom();
           }}
-          className={`relative w-56 h-56 ${hasImage ? '' : 'cursor-pointer'}`}
-          title={hasImage ? 'Live Pixel QR Canvas' : 'Tap to upload image'}
+          className={`relative w-56 h-56 ${hasImage ? 'cursor-zoom-in' : 'cursor-pointer'}`}
+          title={hasImage ? 'Tap to zoom preview' : 'Tap to upload image'}
         >
           <canvas
             ref={previewCanvasRef}
