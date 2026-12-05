@@ -50,6 +50,7 @@ export default function CylinderGallery({ trackElement }: CylinderGalleryProps) 
 
   const draggingRef = useRef(false);
   const startYRef = useRef(0);
+  const startXRef = useRef(0);
   const dragDistanceRef = useRef(0);
   const frameRef = useRef<number | null>(null);
   const autoplayResumeAtRef = useRef(0);
@@ -124,10 +125,13 @@ export default function CylinderGallery({ trackElement }: CylinderGalleryProps) 
       const stageHeight = stage?.getBoundingClientRect().height ?? window.innerHeight;
       const cardSize =
         stage?.querySelector<HTMLElement>('.lp-cylinder-track')?.getBoundingClientRect().width ?? 240;
+      const horizontal = window.matchMedia('(max-width: 1023px)').matches;
 
       // Fit the depth curve to the available card and stage dimensions.
       const outerCardHeight = cardSize * 0.75;
-      const fitRadius = (stageHeight - outerCardHeight) / 2;
+      const fitRadius = horizontal
+        ? cardSize * 1.15
+        : (stageHeight - outerCardHeight) / 2;
       const radius = Math.min(380, Math.max(90, fitRadius));
 
       cardsRef.current.forEach((card, index) => {
@@ -139,7 +143,8 @@ export default function CylinderGallery({ trackElement }: CylinderGalleryProps) 
         const angleDeg = diff * ANGLE_STEP;
         const angleRad = (angleDeg * Math.PI) / 180;
 
-        const translateY = diff * cardSize * 0.87;
+        const translateX = horizontal ? diff * cardSize * 0.82 : 0;
+        const translateY = horizontal ? 0 : diff * cardSize * 0.87;
         // Keep neighboring cards behind the center as they follow the curved path.
         const translateZ = (Math.cos(angleRad) - 1) * radius * 1.2;
 
@@ -163,7 +168,7 @@ export default function CylinderGallery({ trackElement }: CylinderGalleryProps) 
 
         card.style.display = 'block';
         card.style.transform =
-          `translate3d(0px, ${translateY.toFixed(2)}px, ${translateZ.toFixed(2)}px) ` +
+          `translate3d(${translateX.toFixed(2)}px, ${translateY.toFixed(2)}px, ${translateZ.toFixed(2)}px) ` +
           `scale(${scale.toFixed(3)})`;
         card.style.opacity = opacity.toFixed(3);
         card.style.zIndex = `${Math.round(100 - absDiff * 25)}`;
@@ -247,25 +252,47 @@ export default function CylinderGallery({ trackElement }: CylinderGalleryProps) 
     function handleWheel(event: WheelEvent) {
       pauseAutoplay();
       cancelSnap();
-      wrapAtEdges(event.deltaY > 0);
+      const horizontal = window.matchMedia('(max-width: 1023px)').matches;
+      if (horizontal) {
+        const delta = Math.abs(event.deltaX) > Math.abs(event.deltaY) ? event.deltaX : event.deltaY;
+        if (Math.abs(delta) >= 4) {
+          offsetRef.current += delta / 125;
+          targetRef.current = scrollBaseRef.current + offsetRef.current;
+        }
+      } else {
+        wrapAtEdges(event.deltaY > 0);
+      }
       scheduleSnap();
     }
     window.addEventListener('wheel', handleWheel, { passive: true });
 
     let touchStartY = 0;
+    let touchStartX = 0;
     function handleTouchStart(event: TouchEvent) {
       pauseAutoplay();
       cancelSnap();
       touchStartY = event.touches[0]?.clientY ?? 0;
+      touchStartX = event.touches[0]?.clientX ?? 0;
     }
     function handleTouchMove(event: TouchEvent) {
       pauseAutoplay();
       cancelSnap();
       const currentY = event.touches[0]?.clientY ?? 0;
-      const delta = touchStartY - currentY;
-      if (Math.abs(delta) < 4) return;
-      wrapAtEdges(delta > 0);
-      touchStartY = currentY;
+      const currentX = event.touches[0]?.clientX ?? 0;
+      const horizontal = window.matchMedia('(max-width: 1023px)').matches;
+
+      if (horizontal) {
+        const deltaX = touchStartX - currentX;
+        if (Math.abs(deltaX) < 4) return;
+        offsetRef.current += deltaX / 125;
+        targetRef.current = scrollBaseRef.current + offsetRef.current;
+        touchStartX = currentX;
+      } else {
+        const deltaY = touchStartY - currentY;
+        if (Math.abs(deltaY) < 4) return;
+        wrapAtEdges(deltaY > 0);
+        touchStartY = currentY;
+      }
       scheduleSnap();
     }
     window.addEventListener('touchstart', handleTouchStart, { passive: true });
@@ -278,10 +305,11 @@ export default function CylinderGallery({ trackElement }: CylinderGalleryProps) 
     window.addEventListener('scroll', handleScroll, { passive: true });
 
     function handleKeyDown(event: KeyboardEvent) {
-      if (event.key === 'ArrowUp') {
+      const horizontal = window.matchMedia('(max-width: 1023px)').matches;
+      if ((horizontal && event.key === 'ArrowLeft') || (!horizontal && event.key === 'ArrowUp')) {
         pauseAutoplay();
         snapTo(Math.round(targetRef.current) - 1);
-      } else if (event.key === 'ArrowDown') {
+      } else if ((horizontal && event.key === 'ArrowRight') || (!horizontal && event.key === 'ArrowDown')) {
         pauseAutoplay();
         snapTo(Math.round(targetRef.current) + 1);
       }
@@ -307,17 +335,20 @@ export default function CylinderGallery({ trackElement }: CylinderGalleryProps) 
     cancelSnap();
     draggingRef.current = true;
     startYRef.current = event.clientY;
+    startXRef.current = event.clientX;
     dragDistanceRef.current = 0;
     event.currentTarget.setPointerCapture(event.pointerId);
   }
 
   function handlePointerMove(event: ReactPointerEvent<HTMLDivElement>) {
     if (!draggingRef.current) return;
-    const delta = event.clientY - startYRef.current;
+    const horizontal = window.matchMedia('(max-width: 1023px)').matches;
+    const delta = horizontal ? event.clientX - startXRef.current : event.clientY - startYRef.current;
     dragDistanceRef.current += Math.abs(delta);
     offsetRef.current -= delta / 125;
     targetRef.current = scrollBaseRef.current + offsetRef.current;
     startYRef.current = event.clientY;
+    startXRef.current = event.clientX;
   }
 
   function endDrag(event: ReactPointerEvent<HTMLDivElement>) {

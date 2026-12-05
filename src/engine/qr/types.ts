@@ -45,6 +45,11 @@ export interface EncodeOptions {
    * @default 'H'
    */
   ecLevel?: EcLevel
+  /**
+   * Force a specific QR version (1–40). The payload remains unchanged.
+   * If it does not fit, the encoder may degrade EC level or report failure.
+   */
+  version?: number
 }
 
 /**

@@ -15,11 +15,11 @@ describe('detail boost', () => {
 
   it.each([7, 10, 15] as DetailTarget[])('reaches at least version %i at EC H', (target) => {
     const boosted = boostPayloadForDetail('https://pixelqr.studio', target)
-    expect(boosted.version).toBeGreaterThanOrEqual(target)
-    expect(boosted.suffix.startsWith('#pixelqr=')).toBe(true)
-    expect(boosted.payload).toBe(boosted.original + boosted.suffix)
+    expect(boosted.version).toBe(target)
+    expect(boosted.suffix).toBe('')
+    expect(boosted.payload).toBe(boosted.original)
 
-    const encoded = encode(boosted.payload, { ecLevel: 'H' })
+    const encoded = encode(boosted.payload, { ecLevel: 'H', version: target })
     expect(encoded.ok).toBe(true)
     if (encoded.ok) {
       expect(encoded.value.matrix.version).toBe(boosted.version)
@@ -28,10 +28,10 @@ describe('detail boost', () => {
     }
   })
 
-  it('uses a clearly visible suffix for non-URL text', () => {
+  it('preserves non-URL text without a suffix', () => {
     const boosted = boostPayloadForDetail('HELLO WORLD', 10)
-    expect(boosted.suffix.startsWith('\n[pixelqr=')).toBe(true)
-    expect(boosted.payload.startsWith('HELLO WORLD')).toBe(true)
+    expect(boosted.suffix).toBe('')
+    expect(boosted.payload).toBe('HELLO WORLD')
   })
 
   it('does not degrade error correction while padding', () => {

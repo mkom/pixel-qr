@@ -96,6 +96,13 @@ describe('error correction', () => {
     expect(result.value.ecDegraded).toBe(false)
     expect(result.value.matrix.ecLevel).toBe('H')
   })
+
+  it('forces a requested QR version without changing the payload', () => {
+    const result = encode('https://pixelqr.studio', { ecLevel: 'H', version: 10 })
+    expect(result.ok).toBe(true)
+    if (!result.ok) return
+    expect(result.value.matrix.version).toBe(10)
+  })
 })
 
 // ---- Matrix dimensions ------------------------------------------------------

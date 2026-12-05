@@ -99,6 +99,7 @@ export function encode(
     try {
       const raw = QRCode.create(payload, {
         errorCorrectionLevel: level,
+        ...(options?.version ? { version: options.version } : {}),
       })
       return {
         ok: true,

@@ -23,60 +23,28 @@ export interface BoostedPayload {
 
 export type DetailChoice = DetailTarget | 0
 
-const MAX_PADDING = 1000
-
-function buildSuffix(original: string, target: DetailTarget, zeros: number): string {
-  const tag = `pixelqr=v${target}:`
-  const pad = '0'.repeat(zeros)
-  // URLs get a harmless fragment; arbitrary text gets a clearly visible suffix.
-  return /^https?:\/\//i.test(original) ? `#${tag}${pad}` : `\n[${tag}${pad}]`
-}
-
 /**
- * Grow the payload until the encoder reaches at least `target` version at EC H.
- * Returns the actual version/size so callers never claim a boost that did not
- * happen. Never throws: returns the best achievable result.
+ * Force a target QR version without changing the payload.
+ * Returns no suffix and reports the actual version/size.
  */
 export function boostPayloadForDetail(
   rawOriginal: string,
   target: DetailTarget,
 ): BoostedPayload {
   const original = rawOriginal.trim()
-  const base = encode(original, { ecLevel: 'H' })
-  if (!base.ok) {
+  const outcome = encode(original, { ecLevel: 'H', version: target })
+  if (!outcome.ok) {
     return { original, payload: original, suffix: '', version: 0, size: 0 }
   }
 
-  let best: BoostedPayload = {
+  const matrix = outcome.value.matrix
+  return {
     original,
     payload: original,
     suffix: '',
-    version: base.value.matrix.version,
-    size: base.value.matrix.size,
+    version: matrix.version,
+    size: matrix.size,
   }
-
-  if (best.version >= target) return best
-
-  for (let zeros = 1; zeros <= MAX_PADDING; zeros++) {
-    const suffix = buildSuffix(original, target, zeros)
-    const payload = original + suffix
-    const outcome = encode(payload, { ecLevel: 'H' })
-    if (!outcome.ok) break
-
-    const matrix = outcome.value.matrix
-    if (matrix.ecLevel !== 'H') continue
-
-    best = {
-      original,
-      payload,
-      suffix,
-      version: matrix.version,
-      size: matrix.size,
-    }
-    if (matrix.version >= target) break
-  }
-
-  return best
 }
 
 /** Resolve the exact payload for a detail choice (0 = no padding). */

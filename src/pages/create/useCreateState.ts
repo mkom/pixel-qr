@@ -35,7 +35,7 @@ const UNTESTED: CreateValidation = {
   attempts: 0,
 };
 
-const EMPTY_PREVIEW_PAYLOAD = resolvePayload('PIXEL QR PREVIEW', 10).payload;
+const EMPTY_PREVIEW = resolvePayload('PIXEL QR PREVIEW', 10);
 
 export function useCreateState() {
   const [payload, setPayload] = useState('');
@@ -74,11 +74,15 @@ export function useCreateState() {
     [payload, detailChoice],
   );
 
-  const previewPayload = effective.payload || EMPTY_PREVIEW_PAYLOAD;
+  const previewPayload = effective.payload || EMPTY_PREVIEW.payload;
+  const previewVersion = effective.payload ? effective.version : EMPTY_PREVIEW.version;
   const qrMatrix: QrMatrix | null = useMemo(() => {
-    const outcome = encode(previewPayload, { ecLevel: 'H' });
+    const outcome = encode(previewPayload, {
+      ecLevel: 'H',
+      ...(previewVersion > 0 ? { version: previewVersion } : {}),
+    });
     return outcome.ok ? outcome.value.matrix : null;
-  }, [previewPayload]);
+  }, [previewPayload, previewVersion]);
 
   const buildAnalysis = useCallback((
     matrix: QrMatrix,
