@@ -74,15 +74,16 @@ export async function loadImageFile(
         maxDimension,
       )
 
-      if (bitmap.width === targetW && bitmap.height === targetH) {
-        return { ok: true, value: bitmap }
-      }
-
-      // Downscale via canvas if larger than target
+      // Always flatten the decoded bitmap into a CPU-backed canvas. Sampling
+      // straight from an ImageBitmap hits GPU texture paths whose filter
+      // quality can degrade under memory pressure on mobile — the same image
+      // would then sample to slightly different pixels per attempt and flip
+      // final-scan validation (artwork silently dropped from exports).
+      // A software canvas guarantees identical bytes on every draw.
       const canvas = document.createElement('canvas')
       canvas.width = targetW
       canvas.height = targetH
-      const ctx = canvas.getContext('2d')
+      const ctx = canvas.getContext('2d', { willReadFrequently: true })
       if (!ctx) {
         bitmap.close()
         return {
@@ -93,6 +94,7 @@ export async function loadImageFile(
           },
         }
       }
+      ctx.imageSmoothingEnabled = false
       ctx.drawImage(bitmap, 0, 0, targetW, targetH)
       bitmap.close()
       return { ok: true, value: canvas }
@@ -114,7 +116,7 @@ export async function loadImageFile(
         const canvas = document.createElement('canvas')
         canvas.width = targetW
         canvas.height = targetH
-        const ctx = canvas.getContext('2d')
+        const ctx = canvas.getContext('2d', { willReadFrequently: true })
         if (!ctx) {
           resolve({
             ok: false,
@@ -125,6 +127,7 @@ export async function loadImageFile(
           })
           return
         }
+        ctx.imageSmoothingEnabled = false
         ctx.drawImage(img, 0, 0, targetW, targetH)
         resolve({ ok: true, value: canvas })
       }

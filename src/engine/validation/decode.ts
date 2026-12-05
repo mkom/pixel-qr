@@ -108,6 +108,55 @@ export function validateCanvasMulti(
 }
 
 /**
+ * Lenient variant used before export fallback: passes when ANY requested
+ * size decodes the exact payload. Mobile GPU rasterization can degrade
+ * smoothing quality on a first render, flipping a single-size decode —
+ * one passing size proves the artwork symbol is scannable, and stripping
+ * the artwork over it would throw away a working QR.
+ */
+export function validateCanvasAnySize(
+  canvas: HTMLCanvasElement,
+  expectedPayload: string,
+  sizes: readonly number[] = [400],
+): ValidationResult {
+  const started = performance.now()
+  const normalizedExpected = expectedPayload.trim()
+  const checkedSizes = [...new Set(sizes.map((s) => Math.max(32, Math.round(s))))]
+
+  if (normalizedExpected.length === 0) {
+    return {
+      status: 'error',
+      matchesPayload: false,
+      errorMessage: 'Payload is empty',
+      checkedSizes,
+    }
+  }
+
+  let lastFailure: { text?: string; error?: string } = { error: 'No size was checked' }
+  for (const size of checkedSizes) {
+    const outcome = decodeAtSize(canvas, size)
+    if (outcome.text === normalizedExpected) {
+      return {
+        status: 'valid',
+        matchesPayload: true,
+        checkedSizes,
+        elapsedMs: performance.now() - started,
+      }
+    }
+    lastFailure = outcome
+  }
+
+  return {
+    status: 'failed',
+    matchesPayload: false,
+    decodedText: lastFailure.text,
+    errorMessage: lastFailure.error ?? 'Decoded text does not match intended payload at any checked size',
+    checkedSizes,
+    elapsedMs: performance.now() - started,
+  }
+}
+
+/**
  * Backwards-compatible single-size validation (~400 px, which matches
  * typical scanner sampling density for versions up to ~40).
  */

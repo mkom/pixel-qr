@@ -97,7 +97,9 @@ export function downsampleToGrid(
 ): import('../image/types').SampledImage {
   const size = Math.max(8, Math.round(gridSize))
   const canvas = createCanvas(size, size)
-  const ctx = canvas.getContext('2d') as
+  // Readback-heavy sampling: the hint forces CPU backing so smoothing output
+  // is identical across attempts (GPU filter quality can degrade on mobile).
+  const ctx = canvas.getContext('2d', { willReadFrequently: true }) as
     | CanvasRenderingContext2D
     | OffscreenCanvasRenderingContext2D
     | null

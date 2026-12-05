@@ -114,6 +114,17 @@ export const MobileActionBar: React.FC<MobileActionBarProps> = ({ state }) => {
           </>
         )}
       </PixelButton>
+
+      {state.exportNotice && (
+        <div
+          role="status"
+          className={`font-mono text-[9px] font-bold leading-tight px-2 py-1.5 border-[3px] border-[#1E1E1E] shadow-[2px_2px_0px_#1E1E1E] ${
+            state.exportNotice.level === 'error' ? 'bg-[#FFE0DB] text-[#1E1E1E]' : 'bg-[#FFF7DB] text-[#1E1E1E]'
+          }`}
+        >
+          {state.exportNotice.message}
+        </div>
+      )}
     </footer>
   );
 };

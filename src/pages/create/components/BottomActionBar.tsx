@@ -2,7 +2,7 @@ import React from 'react';
 import { IconDownload, IconLock } from '../../../components/ui/Icons';
 import { PixelButton } from '../../../components/ui/PixelButton';
 import type { GenerationMode } from '../../../engine/renderer/generate';
-import type { ScaleMultiplier, ViewMode } from '../useCreateState';
+import type { ExportNotice, ScaleMultiplier, ViewMode } from '../useCreateState';
 
 interface BottomActionBarProps {
   mode: ViewMode;
@@ -13,6 +13,7 @@ interface BottomActionBarProps {
   onChangeScale: (s: ScaleMultiplier) => void;
   hasImage: boolean;
   isExporting: boolean;
+  notice?: ExportNotice | null;
   onDownload: () => void;
 }
 
@@ -33,6 +34,7 @@ export const BottomActionBar: React.FC<BottomActionBarProps> = ({
   onChangeScale,
   hasImage,
   isExporting,
+  notice,
   onDownload,
 }) => {
   return (
@@ -149,6 +151,17 @@ export const BottomActionBar: React.FC<BottomActionBarProps> = ({
             </>
           )}
         </PixelButton>
+
+        {notice && (
+          <span
+            role="status"
+            className={`w-full md:w-auto font-mono text-[10px] font-bold leading-tight px-2 py-1 border-2 border-[#1E1E1E] shadow-[2px_2px_0px_#1E1E1E] ${
+              notice.level === 'error' ? 'bg-[#FFE0DB] text-[#1E1E1E]' : 'bg-[#FFF7DB] text-[#1E1E1E]'
+            }`}
+          >
+            {notice.message}
+          </span>
+        )}
       </div>
     </footer>
   );
