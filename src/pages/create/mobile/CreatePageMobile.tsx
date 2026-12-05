@@ -5,6 +5,7 @@ import { MobileHeader } from './MobileHeader';
 import { MobilePreviewStage } from './MobilePreviewStage';
 import { MobileControlTabs } from './MobileControlTabs';
 import { MobileActionBar } from './MobileActionBar';
+import { QrZoomModal } from './QrZoomModal';
 
 /**
  * Mobile-first /create layout, matching stitch_custom_design_system (2).
@@ -12,6 +13,7 @@ import { MobileActionBar } from './MobileActionBar';
  */
 export function CreatePageMobile() {
   const [isFaqOpen, setIsFaqOpen] = useState(false);
+  const [isZoomOpen, setIsZoomOpen] = useState(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const state = useCreateState();
   const matrixSize = state.qrMatrix ? state.qrMatrix.size : 29;
@@ -25,12 +27,15 @@ export function CreatePageMobile() {
           state={state}
           matrixSize={matrixSize}
           onDropzoneClick={() => fileInputRef.current?.click()}
+          onOpenZoom={() => setIsZoomOpen(true)}
         />
 
         <MobileControlTabs state={state} fileInputRef={fileInputRef} />
 
         <MobileActionBar state={state} />
       </div>
+
+      <QrZoomModal isOpen={isZoomOpen} state={state} onClose={() => setIsZoomOpen(false)} />
 
       <FaqDrawer isOpen={isFaqOpen} onClose={() => setIsFaqOpen(false)} />
     </div>
