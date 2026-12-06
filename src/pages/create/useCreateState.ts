@@ -15,6 +15,7 @@ import {
 } from '../../engine/renderer/pixelArt';
 import type { RenderModeName } from '../../engine/renderer/types';
 import type { ValidationResult } from '../../engine/validation/decode';
+import { trackEvent } from '../../app/analytics';
 
 export type ViewMode = 'card' | 'stamp';
 export type ScaleMultiplier = 1 | 2 | 4 | 6 | 8;
@@ -77,6 +78,9 @@ export function useCreateState() {
   const [generation, setGeneration] = useState<GenerationResult | null>(null);
 
   const previewCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  // Analytics dedupe: qr_generate fires once per unique configuration, not per
+  // debounced render triggered by slider tweaks.
+  const lastGenerateSignature = useRef<string | null>(null);
 
   // Exact string that will be encoded AND compared after decoding.
   const effective = useMemo(
@@ -205,10 +209,28 @@ export function useCreateState() {
         fallbackUsed: result.fallbackUsed,
         attempts: result.attempts,
       });
+
+      // qr_generate: once per unique configuration, only for user-made content.
+      if (effective.payload || sourceImage) {
+        const signature = [previewPayload, generationMode, pixelPreset, viewMode].join('|');
+        if (signature !== lastGenerateSignature.current) {
+          lastGenerateSignature.current = signature;
+          trackEvent('qr_generate', {
+            mode: result.mode,
+            frame: result.frame ?? viewMode,
+            pixel_preset: result.pixelPreset ?? '',
+            validation_status: result.validation.status,
+            fallback_used: result.fallbackUsed,
+            experimental: result.experimental,
+            attempts: result.attempts,
+            has_image: Boolean(sourceImage),
+          });
+        }
+      }
     }, 220);
 
     return () => clearTimeout(timer);
-  }, [qrMatrix, previewPayload, generationMode, buildAnalysis, buildPixelArt, buildPixelArtSource, pixelPreset, viewMode]);
+  }, [qrMatrix, previewPayload, generationMode, buildAnalysis, buildPixelArt, buildPixelArtSource, pixelPreset, viewMode, sourceImage, effective.payload]);
 
   const applySubjectSuggestion = useCallback((image: CanvasImageSource, width: number, height: number) => {
     const probe = analyzeImage(
@@ -245,6 +267,8 @@ export function useCreateState() {
     setImageName(null);
     setGeneration(null);
     setValidation(UNTESTED);
+    // Allow qr_generate to fire again for the next fresh creation.
+    lastGenerateSignature.current = null;
   }, []);
 
   const handleResetAdjustments = useCallback(() => {
@@ -364,6 +388,23 @@ export function useCreateState() {
         attempts: result.attempts,
       });
       setGeneration(result);
+
+      // qr_decode: the exported PNG was scan-checked at final size.
+      trackEvent('qr_decode', {
+        success: result.validation.status === 'valid',
+        validation_status: result.validation.status,
+        attempts: result.attempts,
+        fallback_used: result.fallbackUsed,
+      });
+      // qr_download: the user-facing download event.
+      trackEvent('qr_download', {
+        success: true,
+        multiplier: usedMultiplier,
+        mode: result.mode,
+        frame: result.frame ?? viewMode,
+        validation_status: result.validation.status,
+        fallback_used: result.fallbackUsed,
+      });
     } catch (err) {
       console.error('Export failed:', err);
       const message = err instanceof Error ? err.message : 'Unknown error';
@@ -371,6 +412,7 @@ export function useCreateState() {
         level: 'error',
         message: `EXPORT FAILED — ${message.toUpperCase()} — TRY AGAIN`,
       });
+      trackEvent('qr_download', { success: false });
     } finally {
       setIsExporting(false);
     }
